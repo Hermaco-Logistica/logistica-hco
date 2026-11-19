@@ -5,11 +5,12 @@
  *
  * El llamador filtra las solicitudes (período, vendedor, cliente...) y estas funciones solo agrupan y cuentan. Una solicitud sin lista de ítems o con la lista
  * vacía no cuenta en nada (el Historial la muestra como una fila de relleno que tampoco cuenta), igual que `resumirProductos`. Las definiciones están en
- * docs/metricas.md (secciones 3, 4 y 5). Ninguna pantalla lo usa todavía.
+ * docs/metricas.md (secciones 3, 4 y 5). Lo usa el Directorio de Clientes (F8d, commit 3).
  */
 import { resumirGanadas } from '../../../utils/resultadoSolicitud';
+import { ESTADO_FINAL, estadoFinalItem } from '../../../utils/estadoFinalItem';
 import { normalizarBusqueda } from '../../../utils/normalizers';
-import { resumirLineas } from './resumenProductos';
+import { describirConversion, resumirLineas } from './resumenProductos';
 
 /** Nombre con el que se muestra un cliente: el de la solicitud, sin espacios sobrantes (`Consumidor Final` si falta o está en blanco). */
 export const nombreCliente = (solicitud) => (solicitud?.cliente || '').trim() || 'Consumidor Final';
@@ -63,3 +64,37 @@ export function resumirEntidades(solicitudes, claveDe, { nombreDe } = {}) {
   });
 }
 
+
+/**
+ * Montos de una solicitud para los Directorios: `total` (volumen estimado, todos los ítems con precio) y `pedidos` (solo los ítems cuyo estado final es
+ * Ganado, o sea, los de un pedido confirmado: un ítem de venta perdida, rechazado o cancelado dentro de un Pedido guardado, o un pedido aprobado sin
+ * notificar, no suman). La fórmula de precio es la de los Directorios desde siempre: `precioUnitario`, si no `precio`, si no `subtotal` ÷ cantidad,
+ * si no `fob`; se deja igual a propósito (docs/metricas.md, sección 7, la documenta como diferencia conocida con el dashboard y los Historiales).
+ */
+export function montosDeSolicitud(solicitud) {
+  const montos = { total: 0, pedidos: 0 };
+  (Array.isArray(solicitud?.productos) ? solicitud.productos : []).forEach((p) => {
+    const cant = Number(p.cant || 1);
+    const fob = Number(p.fob || 0);
+    let unitario = Number(p.precioUnitario || p.precio || 0);
+    if (!unitario && p.subtotal && cant > 0) unitario = Number(p.subtotal) / cant;
+    if (!unitario && fob > 0) unitario = fob;
+    if (unitario > 0) montos.total += unitario * cant;
+    if (estadoFinalItem(solicitud, p) === ESTADO_FINAL.GANADO) montos.pedidos += unitario * cant;
+  });
+  return montos;
+}
+
+/** "N ítems abiertos no cuentan" (singular: "1 ítem abierto no cuenta"); vacío sin abiertos. Es el mismo texto de `TarjetaConversion` (una prueba los cruza). */
+export const textoItemsAbiertos = (n) => (n > 0 ? `${n.toLocaleString()} ${n === 1 ? 'ítem abierto no cuenta' : 'ítems abiertos no cuentan'}` : '');
+
+/**
+ * `title` de la conversión de una entidad: el mismo texto del Historial ("Conversión 43,9 %: 29 ítems ganados de 66 cerrados (16 solicitudes ganadas + 2
+ * parciales)") y, si hay ítems abiertos, ". N ítems abiertos no cuentan". Sin ítems cerrados no hay porcentaje.
+ */
+export function describirConversionEntidad(entidad) {
+  const { solicitudesGanadas: g = 0, solicitudesParciales: p = 0, abiertos = 0 } = entidad || {};
+  const base = `${describirConversion(entidad)} (${g} ${g === 1 ? 'solicitud ganada' : 'solicitudes ganadas'} + ${p} ${p === 1 ? 'parcial' : 'parciales'})`;
+  const textoAbiertos = textoItemsAbiertos(abiertos);
+  return textoAbiertos ? `${base}. ${textoAbiertos}` : base;
+}
