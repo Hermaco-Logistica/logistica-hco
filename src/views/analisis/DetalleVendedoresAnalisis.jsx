@@ -20,6 +20,7 @@ import {
   cargarFiltroPeriodoStorage
 } from '../../utils/dateValidation';
 import { TablePagination } from '../../components/ui/TablePagination';
+import { TITULO_EN_SEGUIMIENTO } from './utils/textosSeguimiento';
 
 /** Opciones de "Ordenar" (mismo orden y rótulos que antes). El peso reserva el ancho de la fila de botones en la barra. */
 const OPCIONES_ORDEN_VENDEDORES = [
@@ -454,7 +455,7 @@ export const DetalleVendedoresAnalisis = ({ role, solicitudes = [], ordenesCompr
                   <th className="py-2.5 px-3.5 whitespace-nowrap">Vendedor</th>
                   <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Total Solicitudes</th>
                   <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Cotizadas</th>
-                  <th className="py-2.5 px-3.5 text-center whitespace-nowrap" title="Solicitudes cotizadas en revisión, prórroga o vencidas (ya incluidas en Cotizadas)">En seguimiento</th>
+                  <th className="py-2.5 px-3.5 text-center whitespace-nowrap" title={TITULO_EN_SEGUIMIENTO}>En seguimiento</th>
                   <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Ganadas (Pedidos)</th>
                   <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Anulaciones</th>
                   <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Ventas perdidas</th>

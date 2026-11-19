@@ -21,6 +21,7 @@ import { FASES_SEGUIMIENTO } from '../../utils/faseSeguimiento';
 import { Etiqueta } from '../../components/Etiqueta';
 import { BarraApilada } from '../../components/BarraApilada';
 import { describirConversion, formatearConversion } from './utils/resumenProductos';
+import { DESCRIPCION_EN_SEGUIMIENTO, TITULO_EN_SEGUIMIENTO } from './utils/textosSeguimiento';
 import { segmentosDeVolumen } from './utils/segmentosVolumen';
 import { FiltroSegmentado } from '../../components/filtros';
 import { OPCIONES_PERIODO } from './opcionesPeriodo';
@@ -337,7 +338,8 @@ function MobileFlujoCard({ theme, metricas, onVerTodas, onVerEstado }) {
       barGradient: 'from-seguimiento-claro to-seguimiento',
       subGradient: 'from-seguimiento-soft to-seguimiento-claro',
       textColor: 'text-seguimiento',
-      desc: 'Cotizadas en revisión, prórroga o vencidas (ya incluidas en Respondido por Compras)',
+      desc: DESCRIPCION_EN_SEGUIMIENTO,
+      titulo: TITULO_EN_SEGUIMIENTO,
       completas: metricas.enSeguimiento?.solicitudes || 0,
       parciales: 0,
       subdetail: metricas.enSeguimiento?.solicitudes > 0
@@ -411,6 +413,7 @@ function MobileFlujoCard({ theme, metricas, onVerTodas, onVerEstado }) {
               <div 
                 key={item.tipo}
                 onClick={() => onVerEstado && onVerEstado(item.ruta || item.tipo)}
+                title={item.titulo}
                 className="p-3 bg-slate-50/70 active:bg-slate-100 rounded-2xl border border-slate-200/60 transition-all cursor-pointer"
               >
                 <div className="flex items-center justify-between mb-2">

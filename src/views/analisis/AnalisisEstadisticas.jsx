@@ -30,6 +30,7 @@ import { contarDecisiones, obtenerDecisionItem } from './utils/decisionMetrics';
 import { compararProductos, describirConversion, formatearConversion, resumirProductos } from './utils/resumenProductos';
 import { segmentosDeVolumen, volumenPorEstado } from './utils/segmentosVolumen';
 import { esRespondidaCompleta } from './utils/respondidoPorCompras';
+import { DESCRIPCION_EN_SEGUIMIENTO, TITULO_EN_SEGUIMIENTO } from './utils/textosSeguimiento';
 import { BarraApilada } from '../../components/BarraApilada';
 import {
   getHoyElSalvador,
@@ -1026,7 +1027,8 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
                 barGradient: 'from-seguimiento-claro to-seguimiento',
                 subGradient: 'from-seguimiento-soft to-seguimiento-claro',
                 textColor: 'text-seguimiento',
-                desc: 'Cotizadas en revisión, prórroga o vencidas (ya incluidas en Respondido por Compras)',
+                desc: DESCRIPCION_EN_SEGUIMIENTO,
+                titulo: TITULO_EN_SEGUIMIENTO,
                 completas: metricas.enSeguimiento.solicitudes,
                 parciales: 0,
                 subdetail: metricas.enSeguimiento.solicitudes > 0
@@ -1098,7 +1100,7 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
                           </span>
                           <ChevronRight size={13} className="text-slate-400 group-hover:translate-x-0.5 transition-transform" />
                         </div>
-                        <p className="text-[11px] text-slate-400 font-medium">
+                        <p className="text-[11px] text-slate-400 font-medium" title={item.titulo}>
                           {item.desc}
                         </p>
                       </div>

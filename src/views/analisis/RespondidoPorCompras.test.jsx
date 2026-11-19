@@ -53,6 +53,7 @@ const montar = (role) => {
 };
 const DestinoPrueba = () => <div data-testid="destino">{useParams().tipo}</div>;
 
+const TITULO_EN_SEGUIMIENTO_EXACTO = 'en revisión, prórroga o vencidas; también están dentro de Cotizadas cuando su estado es Cotizado, Cotizado Parcial o Pedido Parcial';
 const anchos = (f) => [...f.querySelectorAll('[style*="width"]')].map((e) => e.style.width);
 const fila = () => screen.getByText('Respondido por Compras').closest('div[class*="cursor-pointer"]');
 
@@ -90,10 +91,11 @@ describe('KPI "Respondido por Compras": escritorio', () => {
     expect(anchos(fila())).toEqual(expect.arrayContaining(['60%', '40%']));
   });
 
-  it('la fila de seguimiento remite al nombre nuevo', () => {
+  it('la fila de seguimiento dice solo su fase y el title explica qué solicitudes incluye (F8d)', () => {
     montar('gerente');
-    expect(document.body.textContent).toContain('(ya incluidas en Respondido por Compras)');
-    expect(document.body.textContent).not.toContain('ya incluidas en Cotizadas');
+    expect(document.body.textContent).toContain('En revisión, prórroga o vencidas');
+    expect(document.body.textContent).not.toContain('ya incluidas en');
+    expect(screen.getByText('En revisión, prórroga o vencidas').getAttribute('title')).toBe(TITULO_EN_SEGUIMIENTO_EXACTO);
   });
 
   it('al pulsarla navega a la misma pestaña de la lista, "cotizadas"', () => {
@@ -118,6 +120,12 @@ describe('KPI "Respondido por Compras": móvil', () => {
   it('la barra parte la fila 60 % completas y 40 % parciales', () => {
     montar('vendedor');
     expect(anchos(fila())).toEqual(expect.arrayContaining(['60%', '40%']));
+  });
+
+  it('la fila "En seguimiento de cliente" lleva el title exacto (F8d)', () => {
+    montar('vendedor');
+    const f = screen.getByText('En seguimiento de cliente').closest('div[class*="cursor-pointer"]');
+    expect(f.getAttribute('title')).toBe(TITULO_EN_SEGUIMIENTO_EXACTO);
   });
 
   it('al tocarla navega a la misma pestaña, "cotizadas"', () => {
