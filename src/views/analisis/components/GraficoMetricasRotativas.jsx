@@ -1,6 +1,6 @@
 import React from 'react';
-import { pluralizar } from '../../../utils/pluralizar';
 import { useCountUp, useInView } from '../../../hooks/useInView';
+import { describirConversionKpi, describirIncidenciaKpi, subtextoCerradosCorto } from '../utils/textosConversion';
 
 function RingStat({ pct = 0, gradientId, gradientStart, gradientEnd, children, isVisible = false }) {
   const size = 148;
@@ -49,10 +49,12 @@ function RingStat({ pct = 0, gradientId, gradientStart, gradientEnd, children, i
 export function GraficoMetricasRotativas({ metricas, modo }) {
   const { ref, isInView } = useInView({ threshold: 0.1 });
   const esVentasPerdidas = modo === 'ventasPerdidas';
-  const porcentaje = Number(esVentasPerdidas ? metricas.tasaVentaPerdida : metricas.tasaConversion) || 0;
+  const tasa = esVentasPerdidas ? metricas.tasaVentaPerdida : metricas.tasaConversion;
+  const sinCerrados = tasa === null || tasa === undefined; // sin ítems cerrados no hay porcentaje: el anillo queda vacío y el centro dice "—"
+  const porcentaje = Number(tasa) || 0;
   const porcentajeAnimado = useCountUp(porcentaje, 1200, isInView);
   const titulo = esVentasPerdidas ? 'Incidencia de ventas perdidas' : 'Conversión a pedido';
-  const subtitulo = esVentasPerdidas ? 'Oportunidades no concretadas en el período' : 'Solicitudes cotizadas → pedidos ganados';
+  const subtitulo = esVentasPerdidas ? 'Ítems en venta perdida ÷ ítems cerrados' : 'Ítems ganados ÷ ítems cerrados';
 
   return (
     <div
@@ -71,9 +73,9 @@ export function GraficoMetricasRotativas({ metricas, modo }) {
           gradientEnd={esVentasPerdidas ? '#dc2626' : '#0d9488'}
           isVisible={isInView}
         >
-          <span className="text-3xl font-black tracking-tight text-slate-900">{porcentajeAnimado.toFixed(1)}%</span>
-          <span className="mt-0.5 text-[10px] font-semibold text-slate-400">
-            {esVentasPerdidas ? `${metricas.ventasPerdidasSolicitudes} ${pluralizar(metricas.ventasPerdidasSolicitudes, 'solicitud', 'solicitudes')}` : `${metricas.pedidos} ${pluralizar(metricas.pedidos, 'ganada', 'ganadas')}`}
+          <span className="text-3xl font-black tracking-tight text-slate-900">{sinCerrados ? '—' : `${porcentajeAnimado.toFixed(1)}%`}</span>
+          <span className="mt-0.5 text-[10px] font-semibold text-slate-400" title={esVentasPerdidas ? describirIncidenciaKpi(metricas) : describirConversionKpi(metricas)}>
+            {subtextoCerradosCorto(esVentasPerdidas ? metricas.itemsVentaPerdida : metricas.itemsGanados, metricas.itemsCerrados)}
           </span>
         </RingStat>
       </div>

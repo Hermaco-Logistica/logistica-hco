@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { pluralizar } from '../../../utils/pluralizar';
 import { Gauge, Package, TrendingDown } from 'lucide-react';
 import { GraficoMetricasRotativas } from './GraficoMetricasRotativas';
+import { describirConversionKpi, describirIncidenciaKpi, subtextoItemsCerrados } from '../utils/textosConversion';
 
-const MetricValue = ({ icon, iconClass, label, value, unit, detail }) => (
+const MetricValue = ({ icon, iconClass, label, value, unit, detail, titulo }) => (
   <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5">
     <div className="flex items-start justify-between gap-2">
       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
@@ -13,7 +14,7 @@ const MetricValue = ({ icon, iconClass, label, value, unit, detail }) => (
       <span className="font-mono text-xl font-black text-slate-900">{value}</span>
       {unit && <span className="text-[10px] font-semibold text-slate-500">{unit}</span>}
     </div>
-    {detail && <p className="mt-1 truncate text-[10px] font-medium text-slate-400" title={detail}>{detail}</p>}
+    {detail && <p className="mt-1 truncate text-[10px] font-medium text-slate-400" title={titulo || detail}>{detail}</p>}
   </div>
 );
 
@@ -108,7 +109,7 @@ export const MetricasRotativas = ({ metricas, vendedorFilter = '', compact = fal
         {esVentasPerdidas ? (
           <>
             <MetricValue icon={Package} iconClass="text-orange-600" label="Ítems en venta perdida" value={metricas.ventasPerdidas} detail={`${metricas.ventasPerdidasSolicitudes} ${pluralizar(metricas.ventasPerdidasSolicitudes, 'solicitud involucrada', 'solicitudes involucradas')}`} />
-            <MetricValue icon={TrendingDown} iconClass="text-rose-600" label="Incidencia comercial" value={metricas.tasaVentaPerdida} unit="%" detail={`${metricas.rechazos} rechazos · sobre solicitudes del período`} />
+            <MetricValue icon={TrendingDown} iconClass="text-rose-600" label="Incidencia comercial" value={metricas.tasaVentaPerdida ?? '—'} unit={metricas.tasaVentaPerdida === null ? undefined : '%'} detail={subtextoItemsCerrados(metricas.itemsVentaPerdida, metricas.itemsCerrados)} titulo={describirIncidenciaKpi(metricas)} />
             <MetricValue icon={TrendingDown} iconClass="text-amber-600" label="Rechazos" value={metricas.rechazos} detail="Ítems rechazados o cancelados" />
             <TiemposOperativosValue
               vendedorFilter={vendedorFilter}
@@ -119,7 +120,7 @@ export const MetricasRotativas = ({ metricas, vendedorFilter = '', compact = fal
         ) : (
           <>
             <MetricValue icon={Package} iconClass="text-slate-500" label="Total solicitudes" value={metricas.total} detail={`${metricas.pendientes} pendientes`} />
-            <MetricValue icon={Gauge} iconClass="text-emerald-600" label="Conversión a pedido" value={metricas.tasaConversion} unit="%" detail={`${metricas.pedidos} ${pluralizar(metricas.pedidos, 'pedido ganado', 'pedidos ganados')}`} />
+            <MetricValue icon={Gauge} iconClass="text-emerald-600" label="Conversión a pedido" value={metricas.tasaConversion ?? '—'} unit={metricas.tasaConversion === null ? undefined : '%'} detail={subtextoItemsCerrados(metricas.itemsGanados, metricas.itemsCerrados)} titulo={describirConversionKpi(metricas)} />
             <MetricValue icon={Package} iconClass="text-slate-500" label="Volumen cotizado" value={formatearDinero(metricas.montoCotizadoTotal)} detail={`${formatearDinero(metricas.montoPedidoTotal)} en pedidos`} />
             <TiemposOperativosValue
               vendedorFilter={vendedorFilter}

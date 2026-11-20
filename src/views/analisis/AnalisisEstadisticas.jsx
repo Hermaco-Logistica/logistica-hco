@@ -28,6 +28,7 @@ import { normalizarBusqueda } from '../../utils/normalizers';
 import { getRoleTheme, formatearTiempoRespuesta, formatearTiempoCierre } from './theme';
 import { contarDecisiones, obtenerDecisionItem } from './utils/decisionMetrics';
 import { compararProductos, describirConversion, formatearConversion, resumirProductos } from './utils/resumenProductos';
+import { describirConversionKpi, subtextoItemsCerrados } from './utils/textosConversion';
 import {
   camposConversionEntidad, claveCliente, claveVendedor, describirConversionEntidad, nombreCliente, nombreVendedor, resumirEntidades, TITULO_CONVERSION
 } from './utils/resumenEntidades';
@@ -360,10 +361,14 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
       }
     });
 
-    const totalCotizadasDirectas = cotizadas + cotizadasParcial + pedidos + pedidosParcial;
-    const tasaConversion = totalCotizadasDirectas > 0 
-      ? ((pedidos / totalCotizadasDirectas) * 100).toFixed(1)
-      : 0;
+    // Conversión e Incidencia comercial por ítems (F8d): el estado final de cada ítem (`estadoFinalItem`, a través de `resumirEntidades`) decide qué es ganado,
+    // venta perdida, rechazo, anulado o abierto; cerrados = ganados + ventas perdidas + rechazos + anulados. Sin cerrados no hay porcentaje (`null`, "—").
+    const resumenItems = resumirEntidades(solicitudesFiltradas, () => 'todas')[0];
+    const itemsGanados = resumenItems?.ganadas ?? 0;
+    const itemsCerrados = resumenItems?.cerrados ?? 0;
+    const itemsAbiertos = resumenItems?.abiertos ?? 0;
+    const itemsVentaPerdida = resumenItems?.ventasPerdidas ?? 0;
+    const tasaConversion = itemsCerrados > 0 ? ((itemsGanados / itemsCerrados) * 100).toFixed(1) : null;
 
     const tiempoRespuestaDiasRaw = rfqConTiempoRespuesta > 0 
       ? (totalDiasRespuesta / rfqConTiempoRespuesta)
@@ -377,9 +382,7 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
     const tiempoVentaPerdidaInfo = formatearTiempoRespuesta(
       itemsConTiempoVentaPerdida > 0 ? totalDiasVentaPerdida / itemsConTiempoVentaPerdida : null
     );
-    const tasaVentaPerdida = total > 0
-      ? ((ventasPerdidasSolicitudes / total) * 100).toFixed(1)
-      : 0;
+    const tasaVentaPerdida = itemsCerrados > 0 ? ((itemsVentaPerdida / itemsCerrados) * 100).toFixed(1) : null;
 
     return {
       total,
@@ -401,6 +404,10 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
       pedidosConAnulaciones,
       cotizadasConAnulaciones,
       tasaConversion,
+      itemsGanados,
+      itemsCerrados,
+      itemsAbiertos,
+      itemsVentaPerdida,
       montoCotizadoTotal,
       montoPedidoTotal,
       tiempoPromedioDias: tiempoCierreInfo.valor,
@@ -836,12 +843,12 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
                     Cálculo de la Métrica:
                   </p>
                   <div className="bg-slate-800/90 font-mono text-[10px] px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-emerald-300 font-semibold mb-2">
-                    (Pedidos Ganados ÷ Total Cotizadas) × 100
+                    (Ítems ganados ÷ Ítems cerrados) × 100
                   </div>
                   <ul className="text-slate-300 text-[10px] space-y-1 leading-tight list-disc pl-3">
-                    <li><strong className="text-white">Numerador:</strong> Solicitudes cerradas como Pedido (100% ganadas).</li>
-                    <li><strong className="text-white">Denominador:</strong> Total de solicitudes cotizadas (Cotizadas + Pedidos + Parciales).</li>
-                    <li><strong className="text-white">Excluye:</strong> Solicitudes que aún están en estado Pendiente (sin cotizar).</li>
+                    <li><strong className="text-white">Numerador:</strong> Ítems ganados (pedido confirmado).</li>
+                    <li><strong className="text-white">Denominador:</strong> Ítems cerrados: ganados, ventas perdidas, rechazos y anulaciones.</li>
+                    <li><strong className="text-white">Excluye:</strong> Ítems abiertos (Pendiente o Cotizado).</li>
                   </ul>
                 </div>
               </div>
@@ -852,11 +859,11 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
           </div>
           <div className="mt-3">
             <div className="text-2xl lg:text-3xl font-black text-slate-900 tracking-tight flex items-baseline gap-1">
-              {metricas.tasaConversion}
-              <span className={`text-sm font-bold ${theme.flujoEstados?.pedidos?.textColor || 'text-emerald-600'}`}>%</span>
+              {metricas.tasaConversion ?? '—'}
+              {metricas.tasaConversion !== null && <span className={`text-sm font-bold ${theme.flujoEstados?.pedidos?.textColor || 'text-emerald-600'}`}>%</span>}
             </div>
             <div className="text-xs font-medium text-slate-500 mt-1 flex items-center justify-between">
-              <span>{metricas.pedidos} ganadas {metricas.pedidosParciales > 0 && <span className="text-slate-400 font-normal">(+{metricas.pedidosParciales} parc.)</span>}</span>
+              <span title={describirConversionKpi(metricas)}>{subtextoItemsCerrados(metricas.itemsGanados, metricas.itemsCerrados)}</span>
               <span className="text-[11px] text-slate-600 font-bold group-hover:text-slate-900 group-hover:underline">Ver pedidos →</span>
             </div>
           </div>

@@ -22,6 +22,7 @@ import { Etiqueta } from '../../components/Etiqueta';
 import { BarraApilada } from '../../components/BarraApilada';
 import { describirConversion, formatearConversion } from './utils/resumenProductos';
 import { describirConversionEntidad } from './utils/resumenEntidades';
+import { describirConversionKpi, subtextoCerradosCorto } from './utils/textosConversion';
 import { DESCRIPCION_EN_SEGUIMIENTO, TITULO_EN_SEGUIMIENTO } from './utils/textosSeguimiento';
 import { segmentosDeVolumen } from './utils/segmentosVolumen';
 import { FiltroSegmentado } from '../../components/filtros';
@@ -235,15 +236,15 @@ function MobileHeroCard({ metricas, formatearDinero, onVerPedidos }) {
         <div className="flex items-center justify-between mb-1">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Conversión a Pedido</p>
-            <p className="text-[11px] text-slate-400 font-medium">Cotizadas → Ganadas</p>
+            <p className="text-[11px] text-slate-400 font-medium">Ítems ganados ÷ cerrados</p>
           </div>
         </div>
 
         <div className="flex items-center justify-center py-2 mt-1">
           <RingStat pct={pct} isVisible={isInView}>
-            <span className="text-3xl font-black text-slate-900 tracking-tight">{animatedTasa.toFixed(1)}%</span>
-            <span className="text-[10px] font-semibold text-slate-400 mt-0.5">
-              {metricas.pedidos} ganadas{metricas.pedidosParciales > 0 ? ` (+${metricas.pedidosParciales} parc)` : ''}
+            <span className="text-3xl font-black text-slate-900 tracking-tight">{metricas.tasaConversion === null ? '—' : `${animatedTasa.toFixed(1)}%`}</span>
+            <span className="text-[10px] font-semibold text-slate-400 mt-0.5" title={describirConversionKpi(metricas)}>
+              {subtextoCerradosCorto(metricas.itemsGanados, metricas.itemsCerrados)}
             </span>
           </RingStat>
         </div>
