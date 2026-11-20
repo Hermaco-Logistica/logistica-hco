@@ -30,6 +30,7 @@ import { obtenerDecisionItem } from './utils/decisionMetrics';
 import { contarPerdidas, textoItemsEnSolicitudes } from './utils/perdidasPorItem';
 import { compararProductos, describirConversion, formatearConversion, resumirProductos } from './utils/resumenProductos';
 import { describirConversionKpi, subtextoItemsCerrados } from './utils/textosConversion';
+import { ESTADO_FINAL, estadoFinalItem } from '../../utils/estadoFinalItem';
 import {
   camposConversionEntidad, claveCliente, claveVendedor, describirConversionEntidad, nombreCliente, nombreVendedor, resumirEntidades, TITULO_CONVERSION
 } from './utils/resumenEntidades';
@@ -309,9 +310,9 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
             montoCotizadoTotal += unitario * cant;
           }
 
-          const esItemPedido = p.estadoItem === 'Pedido' || p.estadoItem === 'Comprado' || 
-            (estado === 'Pedido' && p.estadoItem !== 'Cotizado' && p.estadoItem !== 'Pendiente');
-          if (esItemPedido && unitario > 0) {
+          // "en pedidos": solo los ítems cuyo estado final es Ganado (pedido confirmado), la misma regla de los Directorios y los Historiales (F8d). No suman
+          // un ítem de venta perdida, rechazado o cancelado dentro de un Pedido guardado, ni un pedido aprobado sin notificar. La fórmula de precio no cambia.
+          if (estadoFinalItem(s, p) === ESTADO_FINAL.GANADO && unitario > 0) {
             montoPedidoTotal += unitario * cant;
           }
 
