@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claveCliente, nombreCliente, resumirEntidades } from './resumenEntidades';
+import { claveCliente, claveVendedor, nombreCliente, nombreVendedor, resumirEntidades } from './resumenEntidades';
 import { resumirLineas } from './resumenProductos';
 import { resumirGanadas } from '../../../utils/resultadoSolicitud';
 import { CLIENTE_K, PED_0020, PED_0030 } from '../../../utils/casosMetricas.fixtures';
@@ -44,6 +44,43 @@ describe('claveCliente y nombreCliente', () => {
     expect(nombreCliente({})).toBe('Consumidor Final');
     expect(nombreCliente({ cliente: '   ' })).toBe('Consumidor Final');
     expect(nombreCliente({ cliente: '  Beta ' })).toBe('Beta');
+  });
+});
+
+describe('claveVendedor y nombreVendedor', () => {
+  it('normalizan como el Historial de Vendedor: minúsculas, sin tildes, signos ni espacios, así que las variantes de un nombre son una sola clave', () => {
+    expect(claveVendedor({ vendedorNombre: 'Ana Martínez' })).toBe(claveVendedor({ vendedorNombre: 'ana martinez' }));
+    expect(claveVendedor({ vendedorNombre: 'Ana Martínez' })).toBe(claveVendedor({ vendedorNombre: '  ANA  MARTÍNEZ. ' }));
+    expect(claveVendedor({ vendedorNombre: 'Ana' })).not.toBe(claveVendedor({ vendedorNombre: 'Luis' }));
+  });
+
+  it('ni el correo ni el id agrupan: el mismo nombre con otro correo u otro id sigue siendo el mismo vendedor, y otro nombre con el mismo correo no', () => {
+    expect(claveVendedor({ vendedorNombre: 'Ana', vendedorEmail: 'a@x.net', vendedorId: 'u1' })).toBe(claveVendedor({ vendedorNombre: 'Ana', vendedorEmail: 'b@x.net', vendedorId: 'u2' }));
+    expect(claveVendedor({ vendedorNombre: 'Ana', vendedorEmail: 'a@x.net' })).not.toBe(claveVendedor({ vendedorNombre: 'Luis', vendedorEmail: 'a@x.net' }));
+  });
+
+  it('un vendedor que falta, está en blanco o solo trae signos es "Sin asignar", con una sola clave', () => {
+    const clave = claveVendedor({ vendedorNombre: 'Sin asignar' });
+    expect(claveVendedor({})).toBe(clave);
+    expect(claveVendedor({ vendedorNombre: '   ' })).toBe(clave);
+    expect(claveVendedor({ vendedorNombre: '---' })).toBe(clave);
+    expect(claveVendedor(null)).toBe(clave);
+    expect(nombreVendedor({})).toBe('Sin asignar');
+    expect(nombreVendedor({ vendedorNombre: '   ' })).toBe('Sin asignar');
+    expect(nombreVendedor({ vendedorNombre: '  Ana ' })).toBe('Ana');
+    expect(nombreVendedor(undefined)).toBe('Sin asignar');
+  });
+
+  it('resumirEntidades con claveVendedor une las variantes de un vendedor y deja aparte a los demás', () => {
+    const r = porClave(resumirEntidades([
+      sol('1', 'A', [item('Pedido')], { vendedorNombre: 'Ana Martínez' }),
+      sol('2', 'B', [item('Venta Perdida')], { vendedorNombre: 'ana martinez' }),
+      sol('3', 'C', [item('Cotizado')], { vendedorNombre: 'Luis' }),
+      sol('4', 'D', [item('Cotizado')], { vendedorNombre: undefined })
+    ], claveVendedor, { nombreDe: nombreVendedor }));
+    expect(Object.keys(r)).toHaveLength(3);
+    expect(r[claveVendedor({ vendedorNombre: 'Ana Martínez' })]).toMatchObject({ totalSolicitudes: 2, ganadas: 1, cerrados: 2, conversion: 50, solicitudesGanadas: 1, nombre: 'Ana Martínez' });
+    expect(r[claveVendedor({})].nombre).toBe('Sin asignar');
   });
 });
 

@@ -10,7 +10,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { BarraFiltros, BotonExportar, BotonLimpiar, ContadorResultados, FiltroBusqueda, FiltroSegmentado } from '../../components/filtros';
 import { acumularFaseSeguimiento, describirFasesSeguimiento, obtenerFaseSolicitudCacheada } from '../../utils/faseSeguimiento';
 import { getRoleTheme } from './theme';
-import { claveCliente, describirConversionEntidad, montosDeSolicitud, nombreCliente, resumirEntidades } from './utils/resumenEntidades';
+import { claveCliente, describirConversionEntidad, montosDeSolicitud, nombreCliente, resumirEntidades, TITULO_CONVERSION, TITULO_GANADAS } from './utils/resumenEntidades';
 import { formatearConversion } from './utils/resumenProductos';
 import { DecisionSummaryMobile, DecisionSummaryColumns } from './components/DecisionSummary';
 import { ChipsFiltroContexto } from './components/ChipsFiltroContexto';
@@ -31,8 +31,6 @@ const OPCIONES_ORDEN_CLIENTES = [
   { value: 'decisiones', label: 'Más ventas perdidas' }
 ];
 const ANCHO_ORDEN_CLIENTES = 5;
-const TITULO_GANADAS = 'Solicitudes con todos sus ítems ganados; "+N parc." son solicitudes con ítems ganados y otros sin ganar';
-const TITULO_CONVERSION = 'Ítems ganados ÷ ítems cerrados (ganados, ventas perdidas, rechazos y anulaciones); los ítems abiertos no cuentan';
 const ORDEN_INICIAL_CLIENTES = 'total';
 
 export const DetalleClientesAnalisis = ({ role, solicitudes = [], ordenesCompra = [] }) => {

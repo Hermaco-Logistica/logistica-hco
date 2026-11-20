@@ -21,6 +21,23 @@ export const nombreCliente = (solicitud) => (solicitud?.cliente || '').trim() ||
  */
 export const claveCliente = (solicitud) => normalizarBusqueda(nombreCliente(solicitud));
 
+/** Nombre con el que se muestra un vendedor: el de la solicitud, sin espacios sobrantes (`Sin asignar` si falta o está en blanco). */
+export const nombreVendedor = (solicitud) => (solicitud?.vendedorNombre || '').trim() || 'Sin asignar';
+
+const CLAVE_SIN_ASIGNAR = normalizarBusqueda('Sin asignar');
+
+/**
+ * Clave del vendedor de una solicitud: el nombre normalizado con `normalizarBusqueda`, la misma comparación con la que el Historial de Vendedor decide
+ * qué solicitudes son de un vendedor (minúsculas, sin tildes, signos ni espacios), así que "Ana Martínez" y "ana martinez" son uno solo. Un nombre que
+ * falta, está en blanco o solo trae signos cae en "Sin asignar" para no perder la solicitud. Ni el correo ni el id agrupan (F8d, commit 4, opción B).
+ */
+export const claveVendedor = (solicitud) => normalizarBusqueda(nombreVendedor(solicitud)) || CLAVE_SIN_ASIGNAR;
+
+/** Texto de la cabecera "Ganadas" de los Directorios (solicitudes, no ítems). */
+export const TITULO_GANADAS = 'Solicitudes con todos sus ítems ganados; "+N parc." son solicitudes con ítems ganados y otros sin ganar';
+/** Texto de la cabecera "Conversión" de los Directorios. */
+export const TITULO_CONVERSION = 'Ítems ganados ÷ ítems cerrados (ganados, ventas perdidas, rechazos y anulaciones); los ítems abiertos no cuentan';
+
 /**
  * Agrupa las solicitudes por entidad y devuelve un resumen por entidad, sin ordenar y en el orden en que aparece cada una.
  *
