@@ -28,6 +28,9 @@ import { normalizarBusqueda } from '../../utils/normalizers';
 import { getRoleTheme, formatearTiempoRespuesta, formatearTiempoCierre } from './theme';
 import { contarDecisiones, obtenerDecisionItem } from './utils/decisionMetrics';
 import { compararProductos, describirConversion, formatearConversion, resumirProductos } from './utils/resumenProductos';
+import {
+  camposConversionEntidad, claveCliente, claveVendedor, describirConversionEntidad, nombreCliente, nombreVendedor, resumirEntidades, TITULO_CONVERSION
+} from './utils/resumenEntidades';
 import { segmentosDeVolumen, volumenPorEstado } from './utils/segmentosVolumen';
 import { esRespondidaCompleta } from './utils/respondidoPorCompras';
 import { DESCRIPCION_EN_SEGUIMIENTO, TITULO_EN_SEGUIMIENTO } from './utils/textosSeguimiento';
@@ -431,21 +434,27 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
     .sort(compararProductos(ordenarProductosPor))
     .slice(0, 5), [solicitudesFiltradas, ordenarProductosPor]);
 
+  // Tabla Vendedores: la conversión y las solicitudes ganadas salen de `resumirEntidades` (la misma regla de los Directorios, F8d); el vendedor se agrupa por
+  // nombre normalizado, como el Directorio de Vendedores y el Historial. "Total", "Cotizadas" (con Comprado) y "Pedidos" siguen contando el estado guardado.
   const statsVendedores = useMemo(() => {
+    const resumenes = new Map(resumirEntidades(solicitudesFiltradas, claveVendedor).map((r) => [r.clave, r]));
     const map = {};
     solicitudesFiltradas.forEach((s) => {
-      const vend = s.vendedorNombre || 'Sin asignar';
-      if (!map[vend]) {
-        map[vend] = { nombre: vend, total: 0, cotizadas: 0, pedidos: 0, pedidosParciales: 0 };
+      const nombre = nombreVendedor(s);
+      const clave = claveVendedor(s);
+      if (!map[clave]) {
+        map[clave] = { clave, nombre, total: 0, cotizadas: 0, pedidos: 0, pedidosParciales: 0, ...camposConversionEntidad(resumenes.get(clave)) };
+      } else if (nombre.length > map[clave].nombre.length) {
+        map[clave].nombre = nombre; // el nombre más largo, como el Historial
       }
-      map[vend].total++;
+      map[clave].total++;
       if (['Cotizado', 'Cotizado Parcial', 'Pedido', 'Pedido Parcial', 'Comprado'].includes(s.estado)) {
-        map[vend].cotizadas++;
+        map[clave].cotizadas++;
       }
       if (s.estado === 'Pedido' || s.estado === 'Comprado') {
-        map[vend].pedidos++;
+        map[clave].pedidos++;
       } else if (s.estado === 'Pedido Parcial') {
-        map[vend].pedidosParciales = (map[vend].pedidosParciales || 0) + 1;
+        map[clave].pedidosParciales = (map[clave].pedidosParciales || 0) + 1;
       }
     });
     return Object.values(map).sort((a, b) => b.total - a.total);
@@ -455,18 +464,24 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
   const safePageVendedores = Math.min(pageVendedores, totalPagesVendedores);
   const paginatedVendedores = statsVendedores.slice((safePageVendedores - 1) * itemsPerPageVendedores, safePageVendedores * itemsPerPageVendedores);
 
+  // Top Clientes: la conversión sale de `resumirEntidades` (ítems ganados ÷ cerrados, como el Directorio de Clientes); el cliente se agrupa por nombre
+  // normalizado y un cliente en blanco es "Consumidor Final". "total" y "pedidos" (estado guardado, para la barra) siguen igual.
   const topClientes = useMemo(() => {
+    const resumenes = new Map(resumirEntidades(solicitudesFiltradas, claveCliente).map((r) => [r.clave, r]));
     const map = {};
     solicitudesFiltradas.forEach((s) => {
-      const cli = s.cliente?.trim() || 'Desconocido';
-      if (!map[cli]) {
-        map[cli] = { cliente: cli, total: 0, pedidos: 0, pedidosParciales: 0 };
+      const cli = nombreCliente(s);
+      const clave = claveCliente(s);
+      if (!map[clave]) {
+        map[clave] = { clave, cliente: cli, total: 0, pedidos: 0, pedidosParciales: 0, ...camposConversionEntidad(resumenes.get(clave)) };
+      } else if (cli.length > map[clave].cliente.length) {
+        map[clave].cliente = cli; // el nombre más largo, como el Directorio de Clientes
       }
-      map[cli].total++;
+      map[clave].total++;
       if (s.estado === 'Pedido' || s.estado === 'Comprado') {
-        map[cli].pedidos++;
+        map[clave].pedidos++;
       } else if (s.estado === 'Pedido Parcial') {
-        map[cli].pedidosParciales = (map[cli].pedidosParciales || 0) + 1;
+        map[clave].pedidosParciales = (map[clave].pedidosParciales || 0) + 1;
       }
     });
     let list = Object.values(map).sort((a, b) => b.total - a.total);
@@ -1209,11 +1224,9 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
                         <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11px]">
                           <span className="font-bold text-slate-800">{c.total}</span>
                           <span className="text-slate-400 text-[10px]">{pluralizar(c.total, 'solicitud', 'solicitudes')}</span>
-                          {c.pedidos > 0 && (
-                            <Etiqueta tono="exito" mono title={`${c.pedidos} ${pluralizar(c.pedidos, 'pedido ganado', 'pedidos ganados')}`}>
-                              {pedidosPct}% conv
-                            </Etiqueta>
-                          )}
+                          <Etiqueta tono={c.conversion === null ? 'suave' : 'neutral'} mono titulo={describirConversionEntidad(c)}>
+                            {formatearConversion(c.conversion)} conv
+                          </Etiqueta>
                         </div>
                       </div>
 
@@ -1501,17 +1514,14 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
                       <th className="py-2.5 px-3 text-center whitespace-nowrap">Total Solicitudes</th>
                       <th className="py-2.5 px-3 text-center whitespace-nowrap">Cotizadas</th>
                       <th className="py-2.5 px-3 text-center whitespace-nowrap">Pedidos</th>
-                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Efectividad</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap" title={TITULO_CONVERSION}>Conversión</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700">
-                    {paginatedVendedores.map((v, i) => {
-                      const efectividad = v.cotizadas > 0 
-                        ? Math.round((v.pedidos / v.cotizadas) * 100) 
-                        : 0;
+                    {paginatedVendedores.map((v) => {
                       return (
-                        <tr 
-                          key={i} 
+                        <tr
+                          key={v.clave}
                           onClick={() => navigate(`/analisis/vendedor/${encodeURIComponent(v.nombre)}`)}
                           className="hover:bg-slate-50/80 transition-colors cursor-pointer"
                           title={`Ver historial de ${v.nombre}`}
@@ -1526,8 +1536,8 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
                           <td className="py-2.5 px-3 text-center font-mono text-slate-600 whitespace-nowrap">{v.cotizadas}</td>
                           <td className={`py-2.5 px-3 text-center font-mono font-bold ${theme.flujoEstados?.pedidos?.textColor || 'text-emerald-700'} whitespace-nowrap`}>{v.pedidos}</td>
                           <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                            <Etiqueta tono="exito" mono>
-                              {efectividad}%
+                            <Etiqueta tono={v.conversion === null ? 'suave' : 'neutral'} mono titulo={describirConversionEntidad(v)}>
+                              {formatearConversion(v.conversion)}
                             </Etiqueta>
                           </td>
                         </tr>

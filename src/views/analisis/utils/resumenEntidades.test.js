@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claveCliente, claveVendedor, nombreCliente, nombreVendedor, resumirEntidades } from './resumenEntidades';
+import { camposConversionEntidad, claveCliente, claveVendedor, nombreCliente, nombreVendedor, resumirEntidades } from './resumenEntidades';
 import { resumirLineas } from './resumenProductos';
 import { resumirGanadas } from '../../../utils/resultadoSolicitud';
 import { CLIENTE_K, PED_0020, PED_0030 } from '../../../utils/casosMetricas.fixtures';
@@ -81,6 +81,14 @@ describe('claveVendedor y nombreVendedor', () => {
     expect(Object.keys(r)).toHaveLength(3);
     expect(r[claveVendedor({ vendedorNombre: 'Ana Martínez' })]).toMatchObject({ totalSolicitudes: 2, ganadas: 1, cerrados: 2, conversion: 50, solicitudesGanadas: 1, nombre: 'Ana Martínez' });
     expect(r[claveVendedor({})].nombre).toBe('Sin asignar');
+  });
+});
+
+describe('camposConversionEntidad', () => {
+  it('copia los campos de conversión de un resumen y deja en ceros, con conversión null ("—"), a una entidad sin resumen', () => {
+    const [e] = resumirEntidades([sol('1', 'A', [item('Pedido'), item('Venta Perdida'), item('Cotizado')])], claveCliente);
+    expect(camposConversionEntidad(e)).toEqual({ ganadas: 1, cerrados: 2, abiertos: 1, conversion: 50, solicitudesGanadas: 0, solicitudesParciales: 1 });
+    expect(camposConversionEntidad(undefined)).toEqual({ ganadas: 0, cerrados: 0, abiertos: 0, conversion: null, solicitudesGanadas: 0, solicitudesParciales: 0 });
   });
 });
 

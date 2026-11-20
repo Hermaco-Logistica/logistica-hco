@@ -21,6 +21,7 @@ import { FASES_SEGUIMIENTO } from '../../utils/faseSeguimiento';
 import { Etiqueta } from '../../components/Etiqueta';
 import { BarraApilada } from '../../components/BarraApilada';
 import { describirConversion, formatearConversion } from './utils/resumenProductos';
+import { describirConversionEntidad } from './utils/resumenEntidades';
 import { DESCRIPCION_EN_SEGUIMIENTO, TITULO_EN_SEGUIMIENTO } from './utils/textosSeguimiento';
 import { segmentosDeVolumen } from './utils/segmentosVolumen';
 import { FiltroSegmentado } from '../../components/filtros';
@@ -53,7 +54,7 @@ function StatChip({ icon: Icon, iconBg, iconColor, value, unit, label }) {
 }
 
 /** Fila de lista tipo "Recently uploaded" — avatar iniciales + nombre + badge derecha, con soporte para barra de progreso */
-function ListRow({ initials, title, subtitle, badgeValue, badgeTono, onClick, index, total, pedidos, maxTotal, theme }) {
+function ListRow({ initials, title, subtitle, badgeValue, badgeTono, onClick, index, total, pedidos, conversion, tituloConversion, maxTotal, theme }) {
   if (total !== undefined && maxTotal !== undefined) {
     const pct = Math.max(5, Math.round((total / maxTotal) * 100));
     const pedidosRatio = total > 0 ? (pedidos / total) : 0;
@@ -76,8 +77,8 @@ function ListRow({ initials, title, subtitle, badgeValue, badgeTono, onClick, in
             </p>
             <div className="flex items-center gap-1.5 shrink-0">
               <span className="text-xs font-bold text-slate-900 font-mono">{total}</span>
-              <Etiqueta tono="exito" mono>
-                {pedidosPct}%
+              <Etiqueta tono={conversion === null || conversion === undefined ? 'suave' : 'neutral'} mono titulo={tituloConversion}>
+                {formatearConversion(conversion)}
               </Etiqueta>
             </div>
           </div>
@@ -693,13 +694,14 @@ export const AnalisisEstadisticasMobile = ({
 }) => {
   const maxVendedoresTotal = statsVendedores[0]?.total || 1;
   const vendedoresRows = statsVendedores.slice(0, 5).map((v, idx) => {
-    const efectividad = v.cotizadas > 0 ? Math.round((v.pedidos / v.cotizadas) * 100) : 0;
     return {
       initials: v.nombre[0] || 'V',
       title: v.nombre,
       subtitle: `${v.total} ${pluralizar(v.total, 'solicitud', 'solicitudes')} · ${v.cotizadas} cotizadas`,
-      badgeValue: `${efectividad}% conv`,
-      badgeTono: 'exito',
+      badgeValue: `${formatearConversion(v.conversion)} conv`,
+      badgeTono: v.conversion === null || v.conversion === undefined ? 'suave' : 'neutral',
+      conversion: v.conversion,
+      tituloConversion: describirConversionEntidad(v),
       index: idx,
       total: v.total,
       pedidos: v.pedidos,
@@ -710,13 +712,14 @@ export const AnalisisEstadisticasMobile = ({
 
   const maxClientesTotal = topClientes[0]?.total || 1;
   const clientesRows = topClientes.slice(0, 5).map((c, idx) => {
-    const efectividad = c.cotizadas > 0 ? Math.round((c.pedidos / c.cotizadas) * 100) : 0;
     return {
       initials: c.cliente[0] || 'C',
       title: c.cliente,
       subtitle: `${c.total} ${pluralizar(c.total, 'solicitud', 'solicitudes')}`,
-      badgeValue: `${efectividad}% conv`,
-      badgeTono: 'neutral',
+      badgeValue: `${formatearConversion(c.conversion)} conv`,
+      badgeTono: c.conversion === null || c.conversion === undefined ? 'suave' : 'neutral',
+      conversion: c.conversion,
+      tituloConversion: describirConversionEntidad(c),
       index: idx,
       total: c.total,
       pedidos: c.pedidos,

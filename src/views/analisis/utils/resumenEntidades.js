@@ -33,6 +33,19 @@ const CLAVE_SIN_ASIGNAR = normalizarBusqueda('Sin asignar');
  */
 export const claveVendedor = (solicitud) => normalizarBusqueda(nombreVendedor(solicitud)) || CLAVE_SIN_ASIGNAR;
 
+/**
+ * Los campos de conversión de un resumen de `resumirEntidades` que las listas copian a sus filas (`ganadas`, `cerrados`, `abiertos`, `conversion`,
+ * `solicitudesGanadas` y `solicitudesParciales`). Una entidad sin resumen (todas sus solicitudes sin ítems) queda en ceros y con conversión `null` ("—").
+ */
+export const camposConversionEntidad = (resumen) => ({
+  ganadas: resumen?.ganadas ?? 0,
+  cerrados: resumen?.cerrados ?? 0,
+  abiertos: resumen?.abiertos ?? 0,
+  conversion: resumen ? resumen.conversion : null,
+  solicitudesGanadas: resumen?.solicitudesGanadas ?? 0,
+  solicitudesParciales: resumen?.solicitudesParciales ?? 0
+});
+
 /** Texto de la cabecera "Ganadas" de los Directorios (solicitudes, no ítems). */
 export const TITULO_GANADAS = 'Solicitudes con todos sus ítems ganados; "+N parc." son solicitudes con ítems ganados y otros sin ganar';
 /** Texto de la cabecera "Conversión" de los Directorios. */
