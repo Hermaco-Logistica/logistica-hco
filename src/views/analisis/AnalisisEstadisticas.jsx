@@ -26,7 +26,8 @@ import {
 import { exportarTodosLosMovimientosExcel } from '../../utils/exportarExcel';
 import { normalizarBusqueda } from '../../utils/normalizers';
 import { getRoleTheme, formatearTiempoRespuesta, formatearTiempoCierre } from './theme';
-import { contarDecisiones, obtenerDecisionItem } from './utils/decisionMetrics';
+import { obtenerDecisionItem } from './utils/decisionMetrics';
+import { contarPerdidas, textoItemsEnSolicitudes } from './utils/perdidasPorItem';
 import { compararProductos, describirConversion, formatearConversion, resumirProductos } from './utils/resumenProductos';
 import { describirConversionKpi, subtextoItemsCerrados } from './utils/textosConversion';
 import {
@@ -248,25 +249,23 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
     let cotizadasConAnulaciones = 0;
     let anuladas = 0;
     let anuladasParcial = 0; // solicitudes con al menos un ítem anulado pero que no están totalmente anuladas
-    let ventasPerdidas = 0;
-    let rechazos = 0;
     let montoCotizadoTotal = 0;
     let montoPedidoTotal = 0;
     let totalDiasRespuesta = 0;
     let rfqConTiempoRespuesta = 0;
     let totalDiasCierre = 0;
     let pedidosConTiempoCierre = 0;
-    let ventasPerdidasSolicitudes = 0;
+    let ventasPerdidasSolicitudes = 0; // solicitudes con al menos un ítem en venta perdida
+    let solicitudesConPerdida = 0; // solicitudes con al menos un ítem en venta perdida o rechazo (F8d: regla única, estadoFinalItem)
     let totalDiasVentaPerdida = 0;
     let itemsConTiempoVentaPerdida = 0;
     solicitudesFiltradas.forEach((s) => {
       const clasificacion = clasificarSolicitud(s.productos, s.estado);
       const estado = clasificacion.estado;
       const resultado = s.resultado || clasificacion.resultado;
-      const decisiones = contarDecisiones(s);
-      ventasPerdidas += decisiones.ventasPerdidas;
-      rechazos += decisiones.rechazos;
-      if (decisiones.ventasPerdidas > 0) ventasPerdidasSolicitudes++;
+      const perdidas = contarPerdidas(s);
+      if (perdidas.ventasPerdidas > 0) ventasPerdidasSolicitudes++;
+      if (perdidas.ventasPerdidas + perdidas.rechazos > 0) solicitudesConPerdida++;
       if (estado === 'Pendiente') pendientes++;
       else if (estado === 'Cotizado') cotizadas++;
       else if (estado === 'Cotizado Parcial') cotizadasParcial++;
@@ -368,6 +367,9 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
     const itemsCerrados = resumenItems?.cerrados ?? 0;
     const itemsAbiertos = resumenItems?.abiertos ?? 0;
     const itemsVentaPerdida = resumenItems?.ventasPerdidas ?? 0;
+    // Ventas perdidas y rechazos en ítems: la misma fuente (`resumenItems`) para la fila del flujo, el KPI rotativo, la incidencia y la pestaña de la lista
+    const ventasPerdidas = itemsVentaPerdida;
+    const rechazos = resumenItems?.rechazos ?? 0;
     const tasaConversion = itemsCerrados > 0 ? ((itemsGanados / itemsCerrados) * 100).toFixed(1) : null;
 
     const tiempoRespuestaDiasRaw = rfqConTiempoRespuesta > 0 
@@ -392,6 +394,7 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
       ventasPerdidas,
       rechazos,
       ventasPerdidasSolicitudes,
+      solicitudesConPerdida,
       tasaVentaPerdida,
       cotizadas: cotizadas + cotizadasParcial,
       cotizadasCompletas: cotizadas,
@@ -1088,7 +1091,11 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
                 desc: 'Ítems cotizados que no se concretaron',
                 completas: metricas.ventasPerdidas,
                 parciales: metricas.rechazos,
-                subdetail: `${metricas.ventasPerdidas} ventas perdidas · ${metricas.rechazos} rechazos`,
+                subdetail: textoItemsEnSolicitudes(metricas.ventasPerdidas + metricas.rechazos, metricas.solicitudesConPerdida),
+                tituloSubdetail: `${metricas.ventasPerdidas} ventas perdidas · ${metricas.rechazos} rechazos`,
+                tituloCompletas: `${metricas.ventasPerdidas} ventas perdidas`,
+                tituloParciales: `${metricas.rechazos} rechazos`,
+                sinPorcentaje: true, // cuenta ítems, no solicitudes: no es un porcentaje de las solicitudes del período (podría pasar de 100 %)
                 ruta: 'ventas-perdidas'
               }
             ].map((item) => {
@@ -1132,12 +1139,14 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
                         <span className={`text-base font-black ${item.textColor} font-mono`}>
                           {item.count}
                         </span>
-                        <Etiqueta tono="suave" tamano="normal" mono>
-                          {porcentaje}%
-                        </Etiqueta>
+                        {!item.sinPorcentaje && (
+                          <Etiqueta tono="suave" tamano="normal" mono>
+                            {porcentaje}%
+                          </Etiqueta>
+                        )}
                       </div>
                       {item.subdetail && (
-                        <span className="text-[10px] font-medium text-slate-400 block mt-0.5">
+                        <span className="text-[10px] font-medium text-slate-400 block mt-0.5" title={item.tituloSubdetail}>
                           {item.subdetail}
                         </span>
                       )}
@@ -1146,30 +1155,33 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
 
                   {/* Barra corporativa con micro-regla y segmentación */}
                   <div className="relative w-full h-2.5 bg-slate-200/60 rounded-md p-0.5 border border-slate-200/80 shadow-inner overflow-hidden flex items-center">
-                    {/* Ticks guía de escala 25%, 50%, 75% */}
-                    <div className="absolute inset-0 flex justify-between px-[25%] pointer-events-none opacity-25 z-0">
-                      <div className="w-px h-full bg-slate-400" />
-                      <div className="w-px h-full bg-slate-400" />
-                    </div>
+                    {/* Ticks guía de escala 25%, 50%, 75% (la fila de ítems no es una escala de porcentaje) */}
+                    {!item.sinPorcentaje && (
+                      <div className="absolute inset-0 flex justify-between px-[25%] pointer-events-none opacity-25 z-0">
+                        <div className="w-px h-full bg-slate-400" />
+                        <div className="w-px h-full bg-slate-400" />
+                      </div>
+                    )}
 
                     {/* Barra rellena proporcional */}
-                    {porcentaje > 0 && (
+                    {/* Con `sinPorcentaje` (ítems, no solicitudes) la barra deja de ser un porcentaje: queda llena y solo reparte el total entre sus dos segmentos */}
+                    {(item.sinPorcentaje ? item.count > 0 : porcentaje > 0) && (
                       <div 
                         className="h-full rounded-xs flex overflow-hidden shadow-xs transition-all duration-700 relative z-10"
-                        style={{ width: `${porcentaje}%` }}
+                        style={{ width: `${item.sinPorcentaje ? 100 : porcentaje}%` }}
                       >
                         {/* Segmento principal (Completas) */}
                         <div 
                           className={`h-full bg-gradient-to-r ${item.barGradient} transition-all duration-500`}
                           style={{ width: pctParciales > 0 ? `${pctCompletas}%` : '100%' }}
-                          title={item.completas ? `${item.completas} completas` : undefined}
+                          title={item.tituloCompletas || (item.completas ? `${item.completas} completas` : undefined)}
                         />
                         {/* Segmento secundario (Parciales si existen) */}
                         {pctParciales > 0 && (
                           <div 
                             className={`h-full bg-gradient-to-r ${item.subGradient || item.barGradient} border-l border-white/40 transition-all duration-500`}
                             style={{ width: `${pctParciales}%` }}
-                            title={`${item.parciales} parciales`}
+                            title={item.tituloParciales || `${item.parciales} parciales`}
                           />
                         )}
                       </div>

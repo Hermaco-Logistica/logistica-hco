@@ -23,6 +23,7 @@ import { BarraApilada } from '../../components/BarraApilada';
 import { describirConversion, formatearConversion } from './utils/resumenProductos';
 import { describirConversionEntidad } from './utils/resumenEntidades';
 import { describirConversionKpi, subtextoCerradosCorto } from './utils/textosConversion';
+import { textoItemsEnSolicitudes } from './utils/perdidasPorItem';
 import { DESCRIPCION_EN_SEGUIMIENTO, TITULO_EN_SEGUIMIENTO } from './utils/textosSeguimiento';
 import { segmentosDeVolumen } from './utils/segmentosVolumen';
 import { FiltroSegmentado } from '../../components/filtros';
@@ -379,7 +380,11 @@ function MobileFlujoCard({ theme, metricas, onVerTodas, onVerEstado }) {
       desc: 'Ítems cotizados que no se concretaron',
       completas: metricas.ventasPerdidas,
       parciales: metricas.rechazos,
-      subdetail: `${metricas.ventasPerdidas} ventas perdidas · ${metricas.rechazos} rechazos`,
+      subdetail: textoItemsEnSolicitudes(metricas.ventasPerdidas + metricas.rechazos, metricas.solicitudesConPerdida),
+      tituloSubdetail: `${metricas.ventasPerdidas} ventas perdidas · ${metricas.rechazos} rechazos`,
+      tituloCompletas: `${metricas.ventasPerdidas} ventas perdidas`,
+      tituloParciales: `${metricas.rechazos} rechazos`,
+      sinPorcentaje: true, // cuenta ítems, no solicitudes: no es un porcentaje de las solicitudes del período (podría pasar de 100 %)
       ruta: 'ventas-perdidas'
     }
   ];
@@ -431,7 +436,7 @@ function MobileFlujoCard({ theme, metricas, onVerTodas, onVerEstado }) {
                         <ChevronRight size={12} className="text-slate-400 shrink-0" />
                       </div>
                       {item.subdetail && (
-                        <p className="text-[10px] text-slate-400 font-medium truncate mt-0.5">
+                        <p className="text-[10px] text-slate-400 font-medium truncate mt-0.5" title={item.tituloSubdetail}>
                           {item.subdetail}
                         </p>
                       )}
@@ -441,36 +446,42 @@ function MobileFlujoCard({ theme, metricas, onVerTodas, onVerEstado }) {
                     <span className={`text-sm font-black ${item.textColor} font-mono`}>
                       {item.count}
                     </span>
-                    <Etiqueta tono="suave" mono>
-                      {porcentaje}%
-                    </Etiqueta>
+                    {!item.sinPorcentaje && (
+                      <Etiqueta tono="suave" mono>
+                        {porcentaje}%
+                      </Etiqueta>
+                    )}
                   </div>
                 </div>
 
                 {/* Barra corporativa con micro-regla y segmentación */}
                 <div className="relative w-full h-2 bg-slate-200/60 rounded-md p-0.5 border border-slate-200/80 shadow-inner overflow-hidden flex items-center">
-                  {/* Ticks guía de escala 25%, 50%, 75% */}
-                  <div className="absolute inset-0 flex justify-between px-[25%] pointer-events-none opacity-25 z-0">
-                    <div className="w-px h-full bg-slate-400" />
-                    <div className="w-px h-full bg-slate-400" />
-                  </div>
+                  {/* Ticks guía de escala 25%, 50%, 75% (la fila de ítems no es una escala de porcentaje) */}
+                  {!item.sinPorcentaje && (
+                    <div className="absolute inset-0 flex justify-between px-[25%] pointer-events-none opacity-25 z-0">
+                      <div className="w-px h-full bg-slate-400" />
+                      <div className="w-px h-full bg-slate-400" />
+                    </div>
+                  )}
 
-                  {/* Barra rellena proporcional */}
-                  {porcentaje > 0 && (
+                  {/* Barra rellena proporcional; con `sinPorcentaje` (ítems, no solicitudes) queda llena y solo reparte el total entre sus dos segmentos */}
+                  {(item.sinPorcentaje ? item.count > 0 : porcentaje > 0) && (
                     <div 
                       className="h-full rounded-xs flex overflow-hidden shadow-xs transition-all duration-700 relative z-10"
-                      style={{ width: `${porcentaje}%` }}
+                      style={{ width: `${item.sinPorcentaje ? 100 : porcentaje}%` }}
                     >
                       {/* Segmento principal (Completas) */}
                       <div 
                         className={`h-full bg-gradient-to-r ${item.barGradient} transition-all duration-500`}
                         style={{ width: pctParciales > 0 ? `${pctCompletas}%` : '100%' }}
+                        title={item.tituloCompletas}
                       />
                       {/* Segmento secundario (Parciales si existen) */}
                       {pctParciales > 0 && (
                         <div 
                           className={`h-full bg-gradient-to-r ${item.subGradient || item.barGradient} border-l border-white/40 transition-all duration-500`}
                           style={{ width: `${pctParciales}%` }}
+                          title={item.tituloParciales}
                         />
                       )}
                     </div>

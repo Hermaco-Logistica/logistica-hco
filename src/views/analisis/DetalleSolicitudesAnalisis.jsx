@@ -12,6 +12,7 @@ import { resultadoSolicitud } from '../../utils/resultadoSolicitud';
 import { claveResultadoSolicitud } from './utils/claveResultadoSolicitud';
 import { TITULO_ESTADO_SEGUN_ITEMS, esPestanaPorEstado, estadoRecalculadoSiDifiere, perteneceAPestanaPorEstado, textoEstadoSegunItems } from './utils/pestanaSolicitud';
 import { obtenerDecisionItem } from './utils/decisionMetrics';
+import { decisionPerdidaItem, tienePerdida } from './utils/perdidasPorItem';
 import { useSessionState } from '../../hooks/usePersistedState';
 import { obtenerFaseSolicitudCacheada } from '../../utils/faseSeguimiento';
 import {
@@ -142,13 +143,15 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
     return Array.from(ocs);
   };
 
+  // Decisión de un ítem según la pestaña: en "Ventas perdidas / rechazos" la regla única (`estadoFinalItem`); en las de anuladas, la de siempre.
+  const decisionDeItem = (s, p) => (tabActual === 'ventas-perdidas' ? decisionPerdidaItem(s, p) : obtenerDecisionItem(s, p));
+  const esItemDeLaPestana = (s, p) => (tabActual === 'ventas-perdidas' ? decisionPerdidaItem(s, p) !== null : obtenerDecisionItem(s, p) === 'Anulado');
+
   const obtenerMotivosAnulacion = (s) => {
     if (!Array.isArray(s.productos)) return [];
     return [...new Set(
       s.productos
-        .filter((p) => tabActual === 'ventas-perdidas'
-          ? ['Venta Perdida', 'Rechazo'].includes(obtenerDecisionItem(s, p))
-          : obtenerDecisionItem(s, p) === 'Anulado')
+        .filter((p) => esItemDeLaPestana(s, p))
         .map((p) => p.motivoVentaPerdida?.nombre || p.motivoVentaPerdida?.motivoNombre || p.motivoAnulacion || p.motivoEstadoItem || p.motivoDenegacion || p.motivoRechazo || '')
         .map((motivo) => motivo.toString().trim())
         .filter(Boolean)
@@ -158,16 +161,14 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
   const obtenerItemsAnulados = (s) => {
     if (!Array.isArray(s.productos)) return [];
     return s.productos
-      .filter((p) => tabActual === 'ventas-perdidas'
-        ? ['Venta Perdida', 'Rechazo'].includes(obtenerDecisionItem(s, p))
-        : obtenerDecisionItem(s, p) === 'Anulado')
+      .filter((p) => esItemDeLaPestana(s, p))
       .map((p, index) => ({
         idMov: `${s.id}-${index}`,
         correlativo: s.correlativo || 'S/N',
         producto: (p.desc || p.descripcion || 'Sin descripción').trim(),
         marca: (p.marca || '').trim(),
         cliente: s.cliente || 'Consumidor Final',
-        estado: obtenerDecisionItem(s, p),
+        estado: decisionDeItem(s, p),
         motivoAnulacion: p.motivoVentaPerdida?.nombre || p.motivoVentaPerdida?.motivoNombre || p.motivoAnulacion || p.motivoEstadoItem || p.motivoDenegacion || p.motivoRechazo || ''
       }));
   };
@@ -226,7 +227,8 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
         return est !== 'Anulado' && Array.isArray(s.productos) && s.productos.some(p => p.estadoItem === 'Anulado');
       }
       if (tabActual === 'ventas-perdidas') {
-        return Array.isArray(s.productos) && s.productos.some(p => obtenerDecisionItem(s, p) === 'Venta Perdida' || obtenerDecisionItem(s, p) === 'Rechazo');
+        // Al menos un ítem en venta perdida o rechazo, con la regla única (`estadoFinalItem`): la misma de la fila del dashboard
+        return tienePerdida(s);
       }
       return true;
     });
