@@ -26,8 +26,7 @@ import {
 import { exportarTodosLosMovimientosExcel } from '../../utils/exportarExcel';
 import { normalizarBusqueda } from '../../utils/normalizers';
 import { getRoleTheme, formatearTiempoRespuesta, formatearTiempoCierre } from './theme';
-import { obtenerDecisionItem } from './utils/decisionMetrics';
-import { contarPerdidas, textoItemsEnSolicitudes } from './utils/perdidasPorItem';
+import { contarPerdidas, decisionPerdidaItem, textoItemsEnSolicitudes } from './utils/perdidasPorItem';
 import { compararProductos, describirConversion, formatearConversion, resumirProductos } from './utils/resumenProductos';
 import { describirConversionKpi, subtextoItemsCerrados } from './utils/textosConversion';
 import { ESTADO_FINAL, estadoFinalItem } from '../../utils/estadoFinalItem';
@@ -316,7 +315,8 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
             montoPedidoTotal += unitario * cant;
           }
 
-          if (obtenerDecisionItem(s, p) === 'Venta Perdida') {
+          // "Reporte VP": solo los ítems de venta perdida con la regla única (`estadoFinalItem`), los mismos de "Ítems en venta perdida" (F8d, commit 9b).
+          if (decisionPerdidaItem(s, p) === 'Venta Perdida') {
             const fechaCotizacionItem = parseDate(p.fechaCotizacion || s.fechaCotizacion || s.fechaRespuesta);
             const fechaVentaPerdida = parseDate(
               p.fechaVentaPerdida ||
