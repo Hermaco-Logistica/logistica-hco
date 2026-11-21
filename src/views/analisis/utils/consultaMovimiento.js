@@ -1,13 +1,18 @@
-import { obtenerDecisionItem } from './decisionMetrics';
+import { decisionItem } from './perdidasPorItem';
+import { normalizarItemVentaPerdida } from '../../../utils/ventasPerdidasHelpers';
 import {
   esDecisionItem,
   prepararDatosDecisionItem
 } from '../../../utils/decisionItemHelpers';
 
+/** Texto del modal de venta perdida cuando el ítem lo es por la regla única pero no trae ningún motivo cargado. */
+const SIN_MOTIVO = 'Sin motivo registrado';
+
+// La decisión del movimiento usa la regla única (`estadoFinalItem`, F8d commit 9a); si no sale ninguna, la solicitud Anulada sigue mandando.
 const obtenerDecisionMovimiento = (movimiento = {}) => {
   const solicitud = movimiento.solicitudOriginal || {};
   const item = movimiento.itemOriginal || {};
-  const decision = obtenerDecisionItem(solicitud, item);
+  const decision = decisionItem(solicitud, item);
 
   if (decision) return decision;
   if (item.estadoItem === 'Anulado' || movimiento.estadoItem === 'Anulado' || solicitud.estado === 'Anulado') return 'Anulado';
@@ -17,13 +22,9 @@ const obtenerDecisionMovimiento = (movimiento = {}) => {
 export const tieneMotivoConsultaMovimiento = (movimiento) => {
   if (!movimiento) return false;
   const item = movimiento.itemOriginal || {};
-  const solicitud = movimiento.solicitudOriginal || {};
 
   return Boolean(
     movimiento.motivoAnulacion ||
-    movimiento.motivoVentaPerdida ||
-    item.motivoVentaPerdida ||
-    solicitud.motivoVentaPerdida ||
     esDecisionItem(item) ||
     obtenerDecisionMovimiento(movimiento)
   );
@@ -59,11 +60,14 @@ export const prepararDatosConsultaMovimiento = (movimiento) => {
   };
 
   if (obtenerDecisionMovimiento(movimiento) === 'Venta Perdida') {
+    // El normalizador cae a "Venta Perdida" cuando no hay motivo en ningún sitio (el nombre no puede ser un motivo real: lo descarta como placeholder).
+    // En ese caso el modal dice "Sin motivo registrado" en lugar de repetir el título.
+    const normalizado = normalizarItemVentaPerdida({ item, solicitud, fallbackIndex: movimiento.idxProducto || 0 });
     return {
       tipo: 'ventaPerdida',
       data: {
         ...solicitud,
-        items: [item]
+        items: [normalizado.motivoNombre === 'Venta Perdida' ? { ...normalizado, motivoNombre: SIN_MOTIVO } : item]
       }
     };
   }

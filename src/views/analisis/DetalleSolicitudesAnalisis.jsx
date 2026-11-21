@@ -11,8 +11,7 @@ import { getRoleTheme } from './theme';
 import { resultadoSolicitud } from '../../utils/resultadoSolicitud';
 import { claveResultadoSolicitud } from './utils/claveResultadoSolicitud';
 import { TITULO_ESTADO_SEGUN_ITEMS, esPestanaPorEstado, estadoRecalculadoSiDifiere, perteneceAPestanaPorEstado, textoEstadoSegunItems } from './utils/pestanaSolicitud';
-import { obtenerDecisionItem } from './utils/decisionMetrics';
-import { decisionPerdidaItem, tienePerdida } from './utils/perdidasPorItem';
+import { decisionItem, tienePerdida } from './utils/perdidasPorItem';
 import { useSessionState } from '../../hooks/usePersistedState';
 import { obtenerFaseSolicitudCacheada } from '../../utils/faseSeguimiento';
 import {
@@ -143,9 +142,13 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
     return Array.from(ocs);
   };
 
-  // Decisión de un ítem según la pestaña: en "Ventas perdidas / rechazos" la regla única (`estadoFinalItem`); en las de anuladas, la de siempre.
-  const decisionDeItem = (s, p) => (tabActual === 'ventas-perdidas' ? decisionPerdidaItem(s, p) : obtenerDecisionItem(s, p));
-  const esItemDeLaPestana = (s, p) => (tabActual === 'ventas-perdidas' ? decisionPerdidaItem(s, p) !== null : obtenerDecisionItem(s, p) === 'Anulado');
+  // Decisión de un ítem con la regla única (`estadoFinalItem`) en todas las pestañas: "Ventas perdidas / rechazos" muestra los ítems de esas dos decisiones y
+  // las de anuladas los ítems anulados. La pertenencia de la solicitud a la pestaña sigue su propia regla (más abajo).
+  const decisionDeItem = decisionItem;
+  const esItemDeLaPestana = (s, p) => {
+    const decision = decisionItem(s, p);
+    return tabActual === 'ventas-perdidas' ? decision === 'Venta Perdida' || decision === 'Rechazo' : decision === 'Anulado';
+  };
 
   const obtenerMotivosAnulacion = (s) => {
     if (!Array.isArray(s.productos)) return [];
