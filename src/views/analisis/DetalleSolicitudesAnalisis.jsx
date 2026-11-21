@@ -150,17 +150,22 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
     return tabActual === 'ventas-perdidas' ? decision === 'Venta Perdida' || decision === 'Rechazo' : decision === 'Anulado';
   };
 
-  const obtenerMotivosAnulacion = (s) => {
-    if (!Array.isArray(s.productos)) return [];
-    return [...new Set(
-      s.productos
-        .filter((p) => esItemDeLaPestana(s, p))
-        .map((p) => p.motivoVentaPerdida?.nombre || p.motivoVentaPerdida?.motivoNombre || p.motivoAnulacion || p.motivoEstadoItem || p.motivoDenegacion || p.motivoRechazo || '')
-        .map((motivo) => motivo.toString().trim())
-        .filter(Boolean)
-    )];
+  // Tipo de decisión de un ítem para el modal de Consulta: venta_perdida, rechazo, denegacion o anulacion. 'Denegado' es un rechazo para la regla única,
+  // pero el modal lo titula "Motivo de denegación".
+  const tipoDecisionDeItem = (s, p) => {
+    const decision = decisionDeItem(s, p);
+    if (decision === 'Venta Perdida') return 'venta_perdida';
+    if (decision === 'Rechazo') return (p.estadoItem === 'Denegado' || Boolean(p.motivoDenegacion)) ? 'denegacion' : 'rechazo';
+    return 'anulacion';
   };
 
+  // Texto del motivo de un ítem (vacío si no trae ninguno). Un `motivoVentaPerdida` en texto plano también cuenta.
+  const textoMotivoDeItem = (p) => {
+    const ventaPerdida = typeof p.motivoVentaPerdida === 'string' ? p.motivoVentaPerdida : (p.motivoVentaPerdida?.nombre || p.motivoVentaPerdida?.motivoNombre);
+    return (ventaPerdida || p.motivoAnulacion || p.motivoEstadoItem || p.motivoDenegacion || p.motivoRechazo || '').toString().trim();
+  };
+
+  // Ítems en decisión de la solicitud para la pestaña activa: son los que muestra el modal de Consulta y los que cuenta el número del botón.
   const obtenerItemsAnulados = (s) => {
     if (!Array.isArray(s.productos)) return [];
     return s.productos
@@ -172,7 +177,8 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
         marca: (p.marca || '').trim(),
         cliente: s.cliente || 'Consumidor Final',
         estado: decisionDeItem(s, p),
-        motivoAnulacion: p.motivoVentaPerdida?.nombre || p.motivoVentaPerdida?.motivoNombre || p.motivoAnulacion || p.motivoEstadoItem || p.motivoDenegacion || p.motivoRechazo || ''
+        tipoDecision: tipoDecisionDeItem(s, p),
+        motivoAnulacion: textoMotivoDeItem(p)
       }));
   };
 
@@ -394,7 +400,6 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
                 const primerProd = s.productos?.[0]?.desc || '';
                 const ocs = obtenerOCs(s);
                 const tieneLink = s.linkOC && s.linkOC.startsWith('http');
-                const motivosAnulacion = obtenerMotivosAnulacion(s);
                 const itemsAnulados = obtenerItemsAnulados(s);
 
                 return (
@@ -452,7 +457,7 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
                           className="mt-1 inline-flex min-h-7 items-center gap-1 rounded-md border border-slate-200/80 bg-white px-2 font-semibold text-slate-600 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50 active:translate-y-px active:shadow-inner"
                         >
                           <MessageCircleQuestion size={13} /> Consulta
-                          <span className="text-[10px] font-normal">({motivosAnulacion.length})</span>
+                          <span className="text-[10px] font-normal">({itemsAnulados.length})</span>
                         </button>
                       </div>
                     )}
@@ -523,7 +528,6 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
                       const primerProd = s.productos?.[0]?.desc || '';
                       const ocs = obtenerOCs(s);
                       const tieneLink = s.linkOC && s.linkOC.startsWith('http');
-                      const motivosAnulacion = obtenerMotivosAnulacion(s);
                       const itemsAnulados = obtenerItemsAnulados(s);
 
                       return (
@@ -575,7 +579,7 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
                             <td className="max-w-[280px] py-2.5 px-3.5 align-top text-xs text-slate-600">
                               <button type="button" onClick={() => setItemsMotivo(itemsAnulados)} className="inline-flex min-h-7 items-center gap-1 rounded-md border border-slate-200/80 bg-white px-2 font-semibold text-slate-600 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50 active:translate-y-px active:shadow-inner" title="Consultar motivos de anulación">
                                 <MessageCircleQuestion size={13} /> Consulta
-                                <span className="text-[10px] font-normal">({motivosAnulacion.length})</span>
+                                <span className="text-[10px] font-normal">({itemsAnulados.length})</span>
                               </button>
                             </td>
                           )}

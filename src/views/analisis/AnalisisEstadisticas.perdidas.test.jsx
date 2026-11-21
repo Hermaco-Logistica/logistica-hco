@@ -189,13 +189,13 @@ describe('Pestaña "Ventas perdidas / rechazos" de la lista de solicitudes', () 
     expect(subtextoFila()).toBe(`3 ítems en ${solicitudesLista} solicitudes`);
   });
 
-  it('los motivos salen de la misma regla: D tiene 2 ítems (Precio y Residuo), B ninguno y A no está', async () => {
+  it('los motivos salen de la misma regla: D tiene 2 ítems (Precio y Residuo), B uno sin motivo ("Sin motivo registrado") y A no está', async () => {
     montarLista(DATOS);
     await esperar();
     const fila = (c) => filasLista().find((tr) => tr.textContent.includes(c));
     const consulta = (c) => fila(c).querySelector('button[title="Consultar motivos de anulación"]');
     expect(consulta('RFQ-D').textContent).toContain('(2)');
-    expect(consulta('RFQ-B').textContent).toContain('(0)');
+    expect(consulta('RFQ-B').textContent).toContain('(1)'); // el número cuenta ítems en decisión (9a-bis), no motivos con texto
     fireEvent.click(consulta('RFQ-D'));
     await esperar();
     expect(document.body.textContent).toContain('Precio');
