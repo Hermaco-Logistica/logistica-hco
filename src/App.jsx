@@ -148,11 +148,12 @@ function App() {
             } else {
               // Registro automático para usuarios nuevos y migración limpia de antiguos
               userRole = resolveRoleFromEmail(u.email);
+              // No se escribe `role`: las reglas de Firestore lo prohíben en create.
+              // El rol definitivo se asigna manualmente desde Firebase.
               await setDoc(userRef, {
                 uid: u.uid,
                 email: u.email,
                 displayName: u.displayName || u.email.split('@')[0],
-                role: userRole,
                 createdAt: serverTimestamp(),
                 lastLoginAt: serverTimestamp()
               });
