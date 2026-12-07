@@ -11,7 +11,7 @@ import { BarraFiltros, BotonExportar, BotonLimpiar, ContadorResultados, FiltroBu
 import { ChipsFiltroContexto } from './components/ChipsFiltroContexto';
 import { getRoleTheme } from './theme';
 import { useSessionState } from '../../hooks/usePersistedState';
-import { clasificarSolicitud } from '../../utils/clasificarSolicitud';
+import { coincideResultado, useFiltroResultado } from './utils/filtroResultado';
 import { compararProductos, describirConversion, formatearConversion, normalizarClaveOrden, resumirProductos } from './utils/resumenProductos';
 import { segmentosDeVolumen, volumenPorEstado } from './utils/segmentosVolumen';
 import { BarraApilada } from '../../components/BarraApilada';
@@ -43,7 +43,7 @@ export const DetalleProductosAnalisis = ({ role, solicitudes = [], ordenesCompra
   const [searchTerm, setSearchTerm] = useSessionState('analisis_prod_dir_search', '');
   const [vendedorFilter, setVendedorFilter] = useSessionState('analisis_vendedor_filter', '');
   const [clienteFilter, setClienteFilter] = useSessionState('analisis_cliente_search', '');
-  const [resultadoFilter] = useSessionState('analisis_resultado_filter', '');
+  const [resultadoFilter] = useFiltroResultado();
   // Las claves de ?orden= no cambian: "ganadas" es un alias de "pedidos" y una clave desconocida cae en "veces".
   const ordenInicial = useMemo(() => normalizarClaveOrden(searchParams.get('orden')), [searchParams]);
   const [ordenarPor, setOrdenarPor] = useState(ordenInicial); // 'veces' | 'unidades' | 'pedidos' | 'anulaciones'
@@ -111,10 +111,7 @@ export const DetalleProductosAnalisis = ({ role, solicitudes = [], ordenesCompra
         if (!normalizarBusqueda(s.cliente || '').includes(term)) return;
       }
       // Filtro por resultado (respeta el selector activo en el dashboard)
-      if (resultadoFilter) {
-        const resultado = s.resultado || clasificarSolicitud(s.productos, s.estado).resultado;
-        if (resultado !== resultadoFilter) return;
-      }
+      if (!coincideResultado(s, resultadoFilter)) return;
       if (!Array.isArray(s.productos)) return;
       solicitudesDelFiltro.push(s);
     });

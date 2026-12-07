@@ -49,7 +49,8 @@ import {
 } from '../../utils/dateValidation';
 
 import { useSessionState } from '../../hooks/usePersistedState';
-import { clasificarSolicitud, etiquetaResultadoSolicitud, RESULTADOS_SOLICITUD } from '../../utils/clasificarSolicitud';
+import { clasificarSolicitud, RESULTADOS_SOLICITUD } from '../../utils/clasificarSolicitud';
+import { coincideResultado, etiquetaResultado, OPCIONES_RESULTADO, useFiltroResultado } from './utils/filtroResultado';
 import { MetricasRotativas } from './components/MetricasRotativas';
 import { FASES_SEGUIMIENTO, obtenerFaseSolicitudCacheada, calcularMontoItemsSeguimiento } from '../../utils/faseSeguimiento';
 import { Etiqueta } from '../../components/Etiqueta';
@@ -73,7 +74,7 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
   const [anioHistorico, setAnioHistorico] = useState(() => filtroPeriodoInicial.anioHistorico || getAnioActualElSalvador());
   const [vendedorFilter, setVendedorFilter] = useSessionState('analisis_vendedor_filter', '');
   const [clienteSearch, setClienteSearch] = useSessionState('analisis_cliente_search', '');
-  const [resultadoFilter, setResultadoFilter] = useSessionState('analisis_resultado_filter', '');
+  const [resultadoFilter, setResultadoFilter] = useFiltroResultado();
   const [seguimientoFilter, setSeguimientoFilter] = useSessionState('analisis_seguimiento_filter', '');
   const [ordenarProductosPor, setOrdenarProductosPor] = useSessionState('analisis_top_prod_orden', 'veces'); // 'veces' | 'ganadas' | 'unidades' | 'anulaciones' | 'ventasPerdidas' | 'rechazos'
   const [pageVendedores, setPageVendedores] = useState(1);
@@ -220,10 +221,8 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
         if (!normalizarBusqueda(s.cliente || '').includes(term)) return false;
       }
 
-      if (resultadoFilter) {
-        const resultado = s.resultado || clasificarSolicitud(s.productos, s.estado).resultado;
-        if (resultado !== resultadoFilter) return false;
-      }
+      // Resultado de la solicitud calculado por ítems (`resultadoSolicitud`); no lee `s.resultado`
+      if (!coincideResultado(s, resultadoFilter)) return false;
 
       if (seguimientoFilter) {
         const fase = obtenerFaseSolicitudCacheada(s);
@@ -620,7 +619,7 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
     const filtrosActivos = [periodoDesc];
     if (vendedorFilter) filtrosActivos.push(`Vendedor: ${vendedorFilter}`);
     if (clienteSearch && clienteSearch.trim()) filtrosActivos.push(`Cliente: "${clienteSearch.trim()}"`);
-    if (resultadoFilter) filtrosActivos.push(`Resultado: ${etiquetaResultadoSolicitud(resultadoFilter)}`);
+    if (resultadoFilter) filtrosActivos.push(`Resultado: ${etiquetaResultado(resultadoFilter)}`);
     const labelCompleto = filtrosActivos.join(' | ');
 
     const fileSlug = periodo === 'custom'
@@ -702,7 +701,7 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
             <FiltroSelect
               value={resultadoFilter}
               onChange={(valor) => { setResultadoFilter(valor); setPageVendedores(1); }}
-              opciones={Object.values(RESULTADOS_SOLICITUD).map((resultado) => ({ value: resultado, label: etiquetaResultadoSolicitud(resultado) }))}
+              opciones={OPCIONES_RESULTADO}
               prefijo="Resultado:"
               peso={1.4}
               ariaLabel="Filtrar por resultado"
