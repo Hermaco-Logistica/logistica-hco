@@ -24,6 +24,8 @@ import {
 import { TablePagination } from '../../components/ui/TablePagination';
 import { BarraFiltros, BotonExportar, BotonLimpiar, ContadorResultados, FiltroBusqueda, FiltroPestanas } from '../../components/filtros';
 import { ChipsFiltroContexto } from './components/ChipsFiltroContexto';
+import { AvisoFiltrosDashboard } from './components/AvisoFiltrosDashboard';
+import { aplicarFiltrosDashboard, useFiltrosDashboard } from './utils/filtrosDashboardLista';
 
 /** Aviso pequeño bajo una etiqueta de la fila ("ítems anulados" bajo Resultado; "Según ítems: ..." bajo Estado). */
 const AvisoFila = ({ icono: Icono, titulo, children }) => (
@@ -60,6 +62,8 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
   const [searchTerm, setSearchTerm] = useSessionState('analisis_solicitudes_search', '');
   const [vendedorFilter, setVendedorFilter] = useSessionState('analisis_vendedor_filter', '');
   const [clienteFilter, setClienteFilter] = useSessionState('analisis_cliente_search', '');
+  // Filtros "Resultado" y "Seguimiento" del dashboard (sesión): se aplican en todas las pestañas y se avisan sobre la lista (F8d, commit 12)
+  const { resultado: resultadoFilter, seguimiento: seguimientoFilter, textos: textosFiltrosDashboard, quitar: quitarFiltrosDashboard } = useFiltrosDashboard();
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsMotivo, setItemsMotivo] = useState([]);
   const itemsPerPage = 10;
@@ -188,7 +192,8 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
     const ahora = new Date();
     const anioActual = getAnioActualElSalvador();
 
-    return solicitudes.filter((s) => {
+    // Primero los filtros del dashboard (Resultado y Seguimiento), con las mismas funciones con que el dashboard cuenta; luego la pestaña y los demás filtros.
+    return aplicarFiltrosDashboard(solicitudes, { resultado: resultadoFilter, seguimiento: seguimientoFilter }).filter((s) => {
       // Filtro por fecha (respeta el período seleccionado en el dashboard)
       const fecha = parseDate(s.fechaS || s.fechaCreacion);
       if (fecha) {
@@ -241,7 +246,7 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
       }
       return true;
     });
-  }, [solicitudes, tabActual, vendedorFilter, clienteFilter, filtroPeriodo, rangoEsteMes]);
+  }, [solicitudes, tabActual, vendedorFilter, clienteFilter, resultadoFilter, seguimientoFilter, filtroPeriodo, rangoEsteMes]);
 
   // Filtrar por término de búsqueda
   const solicitudesFiltradas = useMemo(() => {
@@ -309,6 +314,7 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
     const filtrosActivos = [`Pestaña: ${tituloTab}`];
     if (vendedorFilter) filtrosActivos.push(`Vendedor: ${vendedorFilter}`);
     if (clienteFilter && clienteFilter.trim()) filtrosActivos.push(`Cliente: "${clienteFilter.trim()}"`);
+    filtrosActivos.push(...textosFiltrosDashboard);
     if (searchTerm.trim()) filtrosActivos.push(`Búsqueda: "${searchTerm.trim()}"`);
 
     exportarTodosLosMovimientosExcel(
@@ -384,6 +390,9 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
         )}
         extremo={<ContadorResultados prefijo="Mostrando" total={solicitudesFiltradas.length} singular="solicitud" plural="solicitudes" />}
       />
+
+      {/* AVISO de los filtros del dashboard (Resultado y Seguimiento): solo se pinta si hay alguno activo */}
+      <AvisoFiltrosDashboard filtros={textosFiltrosDashboard} onQuitar={() => { quitarFiltrosDashboard(); setCurrentPage(1); }} />
 
       {/* TABLA DE SOLICITUDES */}
       <div className="flex flex-col gap-3">

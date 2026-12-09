@@ -51,6 +51,7 @@ import {
 import { useSessionState } from '../../hooks/usePersistedState';
 import { clasificarSolicitud, RESULTADOS_SOLICITUD } from '../../utils/clasificarSolicitud';
 import { coincideResultado, etiquetaResultado, OPCIONES_RESULTADO, useFiltroResultado } from './utils/filtroResultado';
+import { CLAVE_FILTRO_SEGUIMIENTO, coincideSeguimiento, OPCIONES_SEGUIMIENTO } from './utils/filtrosDashboardLista';
 import { MetricasRotativas } from './components/MetricasRotativas';
 import { FASES_SEGUIMIENTO, obtenerFaseSolicitudCacheada, calcularMontoItemsSeguimiento } from '../../utils/faseSeguimiento';
 import { Etiqueta } from '../../components/Etiqueta';
@@ -75,7 +76,7 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
   const [vendedorFilter, setVendedorFilter] = useSessionState('analisis_vendedor_filter', '');
   const [clienteSearch, setClienteSearch] = useSessionState('analisis_cliente_search', '');
   const [resultadoFilter, setResultadoFilter] = useFiltroResultado();
-  const [seguimientoFilter, setSeguimientoFilter] = useSessionState('analisis_seguimiento_filter', '');
+  const [seguimientoFilter, setSeguimientoFilter] = useSessionState(CLAVE_FILTRO_SEGUIMIENTO, '');
   const [ordenarProductosPor, setOrdenarProductosPor] = useSessionState('analisis_top_prod_orden', 'veces'); // 'veces' | 'ganadas' | 'unidades' | 'anulaciones' | 'ventasPerdidas' | 'rechazos'
   const [pageVendedores, setPageVendedores] = useState(1);
   const [rangoAbierto, setRangoAbierto] = useState(false);
@@ -224,11 +225,8 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
       // Resultado de la solicitud calculado por ítems (`resultadoSolicitud`); no lee `s.resultado`
       if (!coincideResultado(s, resultadoFilter)) return false;
 
-      if (seguimientoFilter) {
-        const fase = obtenerFaseSolicitudCacheada(s);
-        if (seguimientoFilter === 'todas') return Boolean(fase);
-        if (fase?.fase !== seguimientoFilter) return false;
-      }
+      // Fase de seguimiento: la misma función que usa la lista de solicitudes (F8d, commit 12)
+      if (!coincideSeguimiento(s, seguimientoFilter)) return false;
 
       return true;
     });
@@ -709,7 +707,7 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
             <FiltroSelect
               value={seguimientoFilter}
               onChange={(valor) => { setSeguimientoFilter(valor); setPageVendedores(1); }}
-              opciones={[{ value: 'todas', label: 'En seguimiento (todas)' }, ...Object.entries(FASES_SEGUIMIENTO).map(([fase, datos]) => ({ value: fase, label: datos.etiqueta }))]}
+              opciones={OPCIONES_SEGUIMIENTO}
               prefijo="Seguimiento:"
               etiquetaTodos="Todo"
               ariaLabel="Filtrar por seguimiento de cliente"
