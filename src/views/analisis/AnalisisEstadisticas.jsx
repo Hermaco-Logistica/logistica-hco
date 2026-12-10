@@ -992,7 +992,7 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
             <button
               type="button"
               onClick={() => navigate('/analisis/solicitudes/todas')}
-              className="text-xs font-bold text-slate-600 hover:text-slate-900 hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-xs font-bold text-slate-600 hover:text-slate-900 hover:underline flex shrink-0 items-center gap-1 whitespace-nowrap cursor-pointer"
             >
               Ver todas ({metricas.total}) <ArrowUpRight size={13} />
             </button>

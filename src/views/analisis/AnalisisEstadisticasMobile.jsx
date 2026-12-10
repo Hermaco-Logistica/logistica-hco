@@ -73,7 +73,7 @@ function ListRow({ initials, title, subtitle, badgeValue, badgeTono, onClick, in
         
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between mb-1.5">
-            <p className="text-xs font-semibold text-slate-800 truncate">
+            <p className="text-xs font-semibold text-slate-800 line-clamp-2 break-words">
               {index !== undefined && <span className="text-[10px] text-slate-400 font-mono font-normal mr-1">#{index + 1}</span>}
               {title}
             </p>
@@ -430,7 +430,7 @@ function MobileFlujoCard({ theme, metricas, onVerTodas, onVerEstado }) {
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1">
-                        <span className="text-xs font-semibold text-slate-800 truncate">
+                        <span className="text-xs font-semibold text-slate-800 line-clamp-2 break-words">
                           {item.label}
                         </span>
                         <ChevronRight size={12} className="text-slate-400 shrink-0" />

@@ -841,7 +841,7 @@ export const DashboardCompras = ({ solicitudes, readOnly = false }) => {
 
       {/* VISTA DESKTOP: TABLA CLÁSICA (hidden en < md, visible en >= md) */}
       <div className="hidden md:block tf-tabla-card overflow-x-auto">
-        <table className="tf-tabla text-left min-w-175">
+        <table className="tf-tabla text-left min-w-175 [&_th]:px-2.5 [&_td]:px-2.5">
           <thead>
             <tr className="tf-tabla-head">
               <th className="p-4">Referencia / Cliente</th>
