@@ -10,7 +10,8 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { BarraFiltros, BotonExportar, BotonLimpiar, ContadorResultados, FiltroBusqueda, FiltroSegmentado } from '../../components/filtros';
 import { acumularFaseSeguimiento, describirFasesSeguimiento, obtenerFaseSolicitudCacheada } from '../../utils/faseSeguimiento';
 import { getRoleTheme } from './theme';
-import { contarDecisiones } from './utils/decisionMetrics';
+import { claveCliente, describirConversionEntidad, montosDeSolicitud, nombreCliente, resumirEntidades, TITULO_CONVERSION, TITULO_GANADAS } from './utils/resumenEntidades';
+import { formatearConversion } from './utils/resumenProductos';
 import { DecisionSummaryMobile, DecisionSummaryColumns } from './components/DecisionSummary';
 import { ChipsFiltroContexto } from './components/ChipsFiltroContexto';
 import { cumpleFiltroPeriodoAnalisis } from './utils/periodoAnalisis';
@@ -24,7 +25,7 @@ import { TablePagination } from '../../components/ui/TablePagination';
 /** Opciones de "Ordenar" (mismo orden y rótulos que antes). El peso reserva el ancho de la fila de botones en la barra. */
 const OPCIONES_ORDEN_CLIENTES = [
   { value: 'total', label: 'Más Solicitudes' },
-  { value: 'pedidos', label: 'Más Pedidos' },
+  { value: 'pedidos', label: 'Más ganadas' },
   { value: 'monto', label: 'Mayor Monto' },
   { value: 'anulaciones', label: 'Más anulaciones' },
   { value: 'decisiones', label: 'Más ventas perdidas' }
@@ -76,30 +77,39 @@ export const DetalleClientesAnalisis = ({ role, solicitudes = [], ordenesCompra 
     return isNaN(d.getTime()) ? null : d;
   };
 
-  // Agrupar solicitudes por cliente (sin duplicados por mayúsculas, tildes o espacios)
+  // Agrupar solicitudes por cliente (sin duplicados por mayúsculas, tildes o espacios). Las cifras de ítems y de solicitudes ganadas salen de
+  // `resumirEntidades` (la misma regla de los Historiales, F8d); aquí solo se filtra y se suman el seguimiento, los estados guardados y los montos.
   const todosLosClientes = useMemo(() => {
-    const map = {};
     const ahora = new Date();
-
-    solicitudes.forEach((s) => {
+    const filtradas = solicitudes.filter((s) => {
       // Filtro por fecha (respeta el período seleccionado en el dashboard)
       const fechaSol = parseDate(s.fechaS || s.fechaCreacion);
-      if (!cumpleFiltroPeriodoAnalisis({ fecha: fechaSol, filtroPeriodo, rangoEsteMes, ahora })) return;
+      if (!cumpleFiltroPeriodoAnalisis({ fecha: fechaSol, filtroPeriodo, rangoEsteMes, ahora })) return false;
+      return !vendedorFilter || s.vendedorNombre === vendedorFilter;
+    });
+    const resumenes = new Map(resumirEntidades(filtradas, claveCliente).map((r) => [r.clave, r]));
 
-      if (vendedorFilter && s.vendedorNombre !== vendedorFilter) return;
-
-      const nombre = (s.cliente || 'Consumidor Final').trim();
-      const key = normalizarBusqueda(nombre) || 'consumidor final';
+    const map = {};
+    filtradas.forEach((s) => {
+      const nombre = nombreCliente(s);
+      const key = claveCliente(s);
       if (!map[key]) {
+        // Un cliente cuyas solicitudes no traen ítems sigue en la lista (con ceros y conversión "—").
+        const r = resumenes.get(key);
         map[key] = {
+          clave: key,
           cliente: nombre,
           totalRFQs: 0,
           cotizadas: 0,
-          pedidos: 0,
-          pedidosParciales: 0,
-          anulaciones: 0,
-          ventasPerdidas: 0,
-          rechazos: 0,
+          anulaciones: r?.anulaciones ?? 0,
+          ventasPerdidas: r?.ventasPerdidas ?? 0,
+          rechazos: r?.rechazos ?? 0,
+          ganadas: r?.ganadas ?? 0,
+          cerrados: r?.cerrados ?? 0,
+          abiertos: r?.abiertos ?? 0,
+          conversion: r ? r.conversion : null,
+          solicitudesGanadas: r?.solicitudesGanadas ?? 0,
+          solicitudesParciales: r?.solicitudesParciales ?? 0,
           pendientes: 0,
           montoTotal: 0,
           montoPedidos: 0,
@@ -107,11 +117,9 @@ export const DetalleClientesAnalisis = ({ role, solicitudes = [], ordenesCompra 
           fasesSeguimiento: {},
           solicitudesList: []
         };
-      } else {
+      } else if (nombre.length > map[key].cliente.length) {
         // Mantener la versión con formato más completo/legible si difiere
-        if (nombre && nombre.length > map[key].cliente.length) {
-          map[key].cliente = nombre;
-        }
+        map[key].cliente = nombre;
       }
 
       const item = map[key];
@@ -119,44 +127,15 @@ export const DetalleClientesAnalisis = ({ role, solicitudes = [], ordenesCompra 
       item.solicitudesList.push(s);
       acumularFaseSeguimiento(item, obtenerFaseSolicitudCacheada(s)?.fase);
 
+      // "Cotizadas" y "Pendientes" siguen contando el estado guardado de la solicitud (no son parte de F8d)
       const est = s.estado || 'Pendiente';
       if (est === 'Pendiente') item.pendientes++;
       if (['Cotizado', 'Cotizado Parcial', 'Pedido', 'Pedido Parcial'].includes(est)) item.cotizadas++;
-      if (est === 'Pedido' || est === 'Comprado') {
-        item.pedidos++;
-      } else if (est === 'Pedido Parcial') {
-        item.pedidosParciales++;
-      }
 
-      // Montos
-      if (Array.isArray(s.productos)) {
-        const decisiones = contarDecisiones(s);
-        item.anulaciones += decisiones.anulaciones;
-        item.ventasPerdidas += decisiones.ventasPerdidas;
-        item.rechazos += decisiones.rechazos;
-        s.productos.forEach((p) => {
-          const cant = Number(p.cant || 1);
-          const fob = Number(p.fob || 0);
-          let unitario = Number(p.precioUnitario || p.precio || 0);
-          if (!unitario && p.subtotal && cant > 0) {
-            unitario = Number(p.subtotal) / cant;
-          }
-          if (!unitario && fob > 0) {
-            unitario = fob;
-          }
-
-          if (unitario > 0) {
-            item.montoTotal += unitario * cant;
-          }
-
-          const esItemPedido = p.estadoItem === 'Pedido' || p.estadoItem === 'Comprado' || 
-            (est === 'Pedido' && p.estadoItem !== 'Cotizado' && p.estadoItem !== 'Pendiente');
-
-          if (esItemPedido) {
-            item.montoPedidos += unitario * cant;
-          }
-        });
-      }
+      // Montos: el volumen estimado cuenta todos los ítems con precio; "Monto en Pedidos" solo los ítems Ganado (pedido confirmado)
+      const montos = montosDeSolicitud(s);
+      item.montoTotal += montos.total;
+      item.montoPedidos += montos.pedidos;
     });
 
     return Object.values(map);
@@ -179,7 +158,7 @@ export const DetalleClientesAnalisis = ({ role, solicitudes = [], ordenesCompra 
   const clientesOrdenados = useMemo(() => {
     return [...clientesFiltrados].sort((a, b) => {
       if (criterioOrden === 'pedidos') {
-        return b.pedidos - a.pedidos || b.totalRFQs - a.totalRFQs;
+        return b.solicitudesGanadas - a.solicitudesGanadas || b.totalRFQs - a.totalRFQs;
       }
       if (criterioOrden === 'monto') {
         return b.montoTotal - a.montoTotal;
@@ -292,11 +271,8 @@ export const DetalleClientesAnalisis = ({ role, solicitudes = [], ordenesCompra 
           <div className="md:hidden space-y-3">
             {paginatedClientes.map((c, idx) => {
               const numGlobal = (currentPage - 1) * itemsPerPage + idx + 1;
-              const convPct = c.cotizadas > 0 
-                ? Math.round((c.pedidos / c.cotizadas) * 100) 
-                : 0;
               return (
-                <div key={c.cliente} className="surface p-4 rounded-2xl space-y-3 relative">
+                <div key={c.clave} className="surface p-4 rounded-2xl space-y-3 relative">
                   <div className="flex justify-between items-start">
                     <div 
                       className="flex items-center gap-3 cursor-pointer group"
@@ -322,12 +298,12 @@ export const DetalleClientesAnalisis = ({ role, solicitudes = [], ordenesCompra 
                       <span className="font-bold font-mono text-blue-700">{c.cotizadas}</span>
                     </div>
                     <div className="bg-emerald-50/50 p-2 rounded-xl border border-emerald-100/50 flex flex-col items-center justify-center text-center">
-                      <span className="text-[10px] text-emerald-600/70 font-medium">Pedidos</span>
+                      <span className="text-[10px] text-emerald-600/70 font-medium" title={TITULO_GANADAS}>Ganadas</span>
                       <div className="flex items-center gap-1">
-                        <span className="font-bold font-mono text-emerald-700">{c.pedidos}</span>
-                        {c.pedidosParciales > 0 && (
-                          <span className="text-[9px] font-normal text-sky-600 font-mono" title={`${c.pedidosParciales} ${pluralizar(c.pedidosParciales, 'pedido parcial', 'pedidos parciales')}`}>
-                            +{c.pedidosParciales}
+                        <span className="font-bold font-mono text-emerald-700">{c.solicitudesGanadas}</span>
+                        {c.solicitudesParciales > 0 && (
+                          <span className="text-[9px] font-normal text-sky-600 font-mono" title={`${c.solicitudesParciales} ${pluralizar(c.solicitudesParciales, 'solicitud parcial', 'solicitudes parciales')}`}>
+                            +{c.solicitudesParciales} parc.
                           </span>
                         )}
                       </div>
@@ -359,7 +335,7 @@ export const DetalleClientesAnalisis = ({ role, solicitudes = [], ordenesCompra 
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500">Conversión</span>
-                      <span className="font-mono font-bold text-slate-800">{convPct}%</span>
+                      <span className="font-mono font-bold text-slate-800" title={describirConversionEntidad(c)}>{formatearConversion(c.conversion)}</span>
                     </div>
                   </div>
 
@@ -390,8 +366,8 @@ export const DetalleClientesAnalisis = ({ role, solicitudes = [], ordenesCompra 
                     <th className="py-2.5 px-3.5 text-center whitespace-normal">Anulaciones</th>
                     <th className="py-2.5 px-3.5 text-center whitespace-normal">Ventas perdidas</th>
                     <th className="py-2.5 px-3.5 text-center whitespace-normal">Rechazos</th>
-                    <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Ganadas (Pedidos)</th>
-                    <th className="py-2.5 px-3.5 text-center whitespace-normal">Conversión</th>
+                    <th className="py-2.5 px-3.5 text-center whitespace-nowrap" title={TITULO_GANADAS}>Ganadas</th>
+                    <th className="py-2.5 px-3.5 text-center whitespace-normal" title={TITULO_CONVERSION}>Conversión</th>
                     <th className="py-2.5 px-3.5 text-right whitespace-normal">Volumen Estimado</th>
                     <th className="py-2.5 px-3.5 text-center whitespace-normal">Detalle</th>
                   </tr>
@@ -399,12 +375,8 @@ export const DetalleClientesAnalisis = ({ role, solicitudes = [], ordenesCompra 
                 <tbody className="divide-y divide-slate-100 text-slate-700">
                   {paginatedClientes.map((c, idx) => {
                     const numGlobal = (currentPage - 1) * itemsPerPage + idx + 1;
-                    const convPct = c.cotizadas > 0 
-                      ? Math.round((c.pedidos / c.cotizadas) * 100) 
-                      : 0;
-
                     return (
-                      <tr key={c.cliente} className="hover:bg-slate-50/80 transition-colors">
+                      <tr key={c.clave} className="hover:bg-slate-50/80 transition-colors">
                         <td className="py-2.5 px-3.5 text-slate-400 font-mono text-[11px]">
                           {numGlobal}
                         </td>
@@ -442,15 +414,15 @@ export const DetalleClientesAnalisis = ({ role, solicitudes = [], ordenesCompra 
                         </td>
                         <DecisionSummaryColumns counts={c} basePath={`/analisis/cliente/${encodeURIComponent(c.cliente)}`} navigate={navigate} />
                         <td className="py-2.5 px-3.5 text-center font-mono font-bold text-emerald-700 whitespace-nowrap">
-                          <span>{c.pedidos}</span>
-                          {c.pedidosParciales > 0 && (
-                            <span className="text-[10px] font-normal text-sky-600 block" title={`${c.pedidosParciales} ${pluralizar(c.pedidosParciales, 'pedido parcial', 'pedidos parciales')}`}>
-                              +{c.pedidosParciales} parc.
+                          <span>{c.solicitudesGanadas}</span>
+                          {c.solicitudesParciales > 0 && (
+                            <span className="text-[10px] font-normal text-sky-600 block" title={`${c.solicitudesParciales} ${pluralizar(c.solicitudesParciales, 'solicitud parcial', 'solicitudes parciales')}`}>
+                              +{c.solicitudesParciales} parc.
                             </span>
                           )}
                         </td>
                         <td className="py-2.5 px-3.5 text-center">
-                          <Etiqueta dominio="rendimiento" valor={convPct} mono />
+                          <Etiqueta tono={c.conversion === null ? 'suave' : 'neutral'} mono titulo={describirConversionEntidad(c)}>{formatearConversion(c.conversion)}</Etiqueta>
                         </td>
                         <td className="py-2.5 px-3.5 text-right font-mono font-semibold text-slate-900">
                           {formatearDinero(c.montoTotal)}

@@ -11,7 +11,7 @@ import { getRoleTheme } from './theme';
 import { resultadoSolicitud } from '../../utils/resultadoSolicitud';
 import { claveResultadoSolicitud } from './utils/claveResultadoSolicitud';
 import { TITULO_ESTADO_SEGUN_ITEMS, esPestanaPorEstado, estadoRecalculadoSiDifiere, perteneceAPestanaPorEstado, textoEstadoSegunItems } from './utils/pestanaSolicitud';
-import { obtenerDecisionItem } from './utils/decisionMetrics';
+import { decisionItem, tienePerdida } from './utils/perdidasPorItem';
 import { useSessionState } from '../../hooks/usePersistedState';
 import { obtenerFaseSolicitudCacheada } from '../../utils/faseSeguimiento';
 import {
@@ -24,6 +24,8 @@ import {
 import { TablePagination } from '../../components/ui/TablePagination';
 import { BarraFiltros, BotonExportar, BotonLimpiar, ContadorResultados, FiltroBusqueda, FiltroPestanas } from '../../components/filtros';
 import { ChipsFiltroContexto } from './components/ChipsFiltroContexto';
+import { AvisoFiltrosDashboard } from './components/AvisoFiltrosDashboard';
+import { aplicarFiltrosDashboard, useFiltrosDashboard } from './utils/filtrosDashboardLista';
 
 /** Aviso pequeño bajo una etiqueta de la fila ("ítems anulados" bajo Resultado; "Según ítems: ..." bajo Estado). */
 const AvisoFila = ({ icono: Icono, titulo, children }) => (
@@ -60,6 +62,8 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
   const [searchTerm, setSearchTerm] = useSessionState('analisis_solicitudes_search', '');
   const [vendedorFilter, setVendedorFilter] = useSessionState('analisis_vendedor_filter', '');
   const [clienteFilter, setClienteFilter] = useSessionState('analisis_cliente_search', '');
+  // Filtros "Resultado" y "Seguimiento" del dashboard (sesión): se aplican en todas las pestañas y se avisan sobre la lista (F8d, commit 12)
+  const { resultado: resultadoFilter, seguimiento: seguimientoFilter, textos: textosFiltrosDashboard, quitar: quitarFiltrosDashboard } = useFiltrosDashboard();
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsMotivo, setItemsMotivo] = useState([]);
   const itemsPerPage = 10;
@@ -142,33 +146,43 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
     return Array.from(ocs);
   };
 
-  const obtenerMotivosAnulacion = (s) => {
-    if (!Array.isArray(s.productos)) return [];
-    return [...new Set(
-      s.productos
-        .filter((p) => tabActual === 'ventas-perdidas'
-          ? ['Venta Perdida', 'Rechazo'].includes(obtenerDecisionItem(s, p))
-          : obtenerDecisionItem(s, p) === 'Anulado')
-        .map((p) => p.motivoVentaPerdida?.nombre || p.motivoVentaPerdida?.motivoNombre || p.motivoAnulacion || p.motivoEstadoItem || p.motivoDenegacion || p.motivoRechazo || '')
-        .map((motivo) => motivo.toString().trim())
-        .filter(Boolean)
-    )];
+  // Decisión de un ítem con la regla única (`estadoFinalItem`) en todas las pestañas: "Ventas perdidas / rechazos" muestra los ítems de esas dos decisiones y
+  // las de anuladas los ítems anulados. La pertenencia de la solicitud a la pestaña sigue su propia regla (más abajo).
+  const decisionDeItem = decisionItem;
+  const esItemDeLaPestana = (s, p) => {
+    const decision = decisionItem(s, p);
+    return tabActual === 'ventas-perdidas' ? decision === 'Venta Perdida' || decision === 'Rechazo' : decision === 'Anulado';
   };
 
+  // Tipo de decisión de un ítem para el modal de Consulta: venta_perdida, rechazo, denegacion o anulacion. 'Denegado' es un rechazo para la regla única,
+  // pero el modal lo titula "Motivo de denegación".
+  const tipoDecisionDeItem = (s, p) => {
+    const decision = decisionDeItem(s, p);
+    if (decision === 'Venta Perdida') return 'venta_perdida';
+    if (decision === 'Rechazo') return (p.estadoItem === 'Denegado' || Boolean(p.motivoDenegacion)) ? 'denegacion' : 'rechazo';
+    return 'anulacion';
+  };
+
+  // Texto del motivo de un ítem (vacío si no trae ninguno). Un `motivoVentaPerdida` en texto plano también cuenta.
+  const textoMotivoDeItem = (p) => {
+    const ventaPerdida = typeof p.motivoVentaPerdida === 'string' ? p.motivoVentaPerdida : (p.motivoVentaPerdida?.nombre || p.motivoVentaPerdida?.motivoNombre);
+    return (ventaPerdida || p.motivoAnulacion || p.motivoEstadoItem || p.motivoDenegacion || p.motivoRechazo || '').toString().trim();
+  };
+
+  // Ítems en decisión de la solicitud para la pestaña activa: son los que muestra el modal de Consulta y los que cuenta el número del botón.
   const obtenerItemsAnulados = (s) => {
     if (!Array.isArray(s.productos)) return [];
     return s.productos
-      .filter((p) => tabActual === 'ventas-perdidas'
-        ? ['Venta Perdida', 'Rechazo'].includes(obtenerDecisionItem(s, p))
-        : obtenerDecisionItem(s, p) === 'Anulado')
+      .filter((p) => esItemDeLaPestana(s, p))
       .map((p, index) => ({
         idMov: `${s.id}-${index}`,
         correlativo: s.correlativo || 'S/N',
         producto: (p.desc || p.descripcion || 'Sin descripción').trim(),
         marca: (p.marca || '').trim(),
         cliente: s.cliente || 'Consumidor Final',
-        estado: obtenerDecisionItem(s, p),
-        motivoAnulacion: p.motivoVentaPerdida?.nombre || p.motivoVentaPerdida?.motivoNombre || p.motivoAnulacion || p.motivoEstadoItem || p.motivoDenegacion || p.motivoRechazo || ''
+        estado: decisionDeItem(s, p),
+        tipoDecision: tipoDecisionDeItem(s, p),
+        motivoAnulacion: textoMotivoDeItem(p)
       }));
   };
 
@@ -178,7 +192,8 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
     const ahora = new Date();
     const anioActual = getAnioActualElSalvador();
 
-    return solicitudes.filter((s) => {
+    // Primero los filtros del dashboard (Resultado y Seguimiento), con las mismas funciones con que el dashboard cuenta; luego la pestaña y los demás filtros.
+    return aplicarFiltrosDashboard(solicitudes, { resultado: resultadoFilter, seguimiento: seguimientoFilter }).filter((s) => {
       // Filtro por fecha (respeta el período seleccionado en el dashboard)
       const fecha = parseDate(s.fechaS || s.fechaCreacion);
       if (fecha) {
@@ -226,11 +241,12 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
         return est !== 'Anulado' && Array.isArray(s.productos) && s.productos.some(p => p.estadoItem === 'Anulado');
       }
       if (tabActual === 'ventas-perdidas') {
-        return Array.isArray(s.productos) && s.productos.some(p => obtenerDecisionItem(s, p) === 'Venta Perdida' || obtenerDecisionItem(s, p) === 'Rechazo');
+        // Al menos un ítem en venta perdida o rechazo, con la regla única (`estadoFinalItem`): la misma de la fila del dashboard
+        return tienePerdida(s);
       }
       return true;
     });
-  }, [solicitudes, tabActual, vendedorFilter, clienteFilter, filtroPeriodo, rangoEsteMes]);
+  }, [solicitudes, tabActual, vendedorFilter, clienteFilter, resultadoFilter, seguimientoFilter, filtroPeriodo, rangoEsteMes]);
 
   // Filtrar por término de búsqueda
   const solicitudesFiltradas = useMemo(() => {
@@ -298,6 +314,7 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
     const filtrosActivos = [`Pestaña: ${tituloTab}`];
     if (vendedorFilter) filtrosActivos.push(`Vendedor: ${vendedorFilter}`);
     if (clienteFilter && clienteFilter.trim()) filtrosActivos.push(`Cliente: "${clienteFilter.trim()}"`);
+    filtrosActivos.push(...textosFiltrosDashboard);
     if (searchTerm.trim()) filtrosActivos.push(`Búsqueda: "${searchTerm.trim()}"`);
 
     exportarTodosLosMovimientosExcel(
@@ -374,6 +391,9 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
         extremo={<ContadorResultados prefijo="Mostrando" total={solicitudesFiltradas.length} singular="solicitud" plural="solicitudes" />}
       />
 
+      {/* AVISO de los filtros del dashboard (Resultado y Seguimiento): solo se pinta si hay alguno activo */}
+      <AvisoFiltrosDashboard filtros={textosFiltrosDashboard} onQuitar={() => { quitarFiltrosDashboard(); setCurrentPage(1); }} />
+
       {/* TABLA DE SOLICITUDES */}
       <div className="flex flex-col gap-3">
         {paginatedSolicitudes.length === 0 ? (
@@ -389,7 +409,6 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
                 const primerProd = s.productos?.[0]?.desc || '';
                 const ocs = obtenerOCs(s);
                 const tieneLink = s.linkOC && s.linkOC.startsWith('http');
-                const motivosAnulacion = obtenerMotivosAnulacion(s);
                 const itemsAnulados = obtenerItemsAnulados(s);
 
                 return (
@@ -447,7 +466,7 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
                           className="mt-1 inline-flex min-h-7 items-center gap-1 rounded-md border border-slate-200/80 bg-white px-2 font-semibold text-slate-600 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50 active:translate-y-px active:shadow-inner"
                         >
                           <MessageCircleQuestion size={13} /> Consulta
-                          <span className="text-[10px] font-normal">({motivosAnulacion.length})</span>
+                          <span className="text-[10px] font-normal">({itemsAnulados.length})</span>
                         </button>
                       </div>
                     )}
@@ -518,7 +537,6 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
                       const primerProd = s.productos?.[0]?.desc || '';
                       const ocs = obtenerOCs(s);
                       const tieneLink = s.linkOC && s.linkOC.startsWith('http');
-                      const motivosAnulacion = obtenerMotivosAnulacion(s);
                       const itemsAnulados = obtenerItemsAnulados(s);
 
                       return (
@@ -570,7 +588,7 @@ export const DetalleSolicitudesAnalisis = ({ role, solicitudes = [], ordenesComp
                             <td className="max-w-[280px] py-2.5 px-3.5 align-top text-xs text-slate-600">
                               <button type="button" onClick={() => setItemsMotivo(itemsAnulados)} className="inline-flex min-h-7 items-center gap-1 rounded-md border border-slate-200/80 bg-white px-2 font-semibold text-slate-600 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50 active:translate-y-px active:shadow-inner" title="Consultar motivos de anulación">
                                 <MessageCircleQuestion size={13} /> Consulta
-                                <span className="text-[10px] font-normal">({motivosAnulacion.length})</span>
+                                <span className="text-[10px] font-normal">({itemsAnulados.length})</span>
                               </button>
                             </td>
                           )}

@@ -128,3 +128,12 @@ describe('DetalleVendedoresAnalisis: filtro de contexto de cliente', () => {
     expect(opciones.periodoLabel).toBe('Todos los registros de vendedores | Cliente: "bombas"');
   });
 });
+
+describe('DetalleVendedoresAnalisis: encabezado "En seguimiento" (F8d)', () => {
+  it('el title dice qué solicitudes incluye y ya no "ya incluidas en Cotizadas"', async () => {
+    montar();
+    await esperar();
+    const th = screen.getByRole('columnheader', { name: 'En seguimiento' });
+    expect(th.getAttribute('title')).toBe('en revisión, prórroga o vencidas; también están dentro de Cotizadas cuando su estado es Cotizado, Cotizado Parcial o Pedido Parcial');
+  });
+});

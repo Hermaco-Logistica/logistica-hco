@@ -26,10 +26,16 @@ import {
 import { exportarTodosLosMovimientosExcel } from '../../utils/exportarExcel';
 import { normalizarBusqueda } from '../../utils/normalizers';
 import { getRoleTheme, formatearTiempoRespuesta, formatearTiempoCierre } from './theme';
-import { contarDecisiones, obtenerDecisionItem } from './utils/decisionMetrics';
+import { contarPerdidas, decisionPerdidaItem, textoItemsEnSolicitudes } from './utils/perdidasPorItem';
 import { compararProductos, describirConversion, formatearConversion, resumirProductos } from './utils/resumenProductos';
+import { describirConversionKpi, subtextoItemsCerrados } from './utils/textosConversion';
+import { ESTADO_FINAL, estadoFinalItem } from '../../utils/estadoFinalItem';
+import {
+  camposConversionEntidad, claveCliente, claveVendedor, describirConversionEntidad, nombreCliente, nombreVendedor, resumirEntidades, TITULO_CONVERSION
+} from './utils/resumenEntidades';
 import { segmentosDeVolumen, volumenPorEstado } from './utils/segmentosVolumen';
 import { esRespondidaCompleta } from './utils/respondidoPorCompras';
+import { DESCRIPCION_EN_SEGUIMIENTO, TITULO_EN_SEGUIMIENTO } from './utils/textosSeguimiento';
 import { BarraApilada } from '../../components/BarraApilada';
 import {
   getHoyElSalvador,
@@ -43,7 +49,9 @@ import {
 } from '../../utils/dateValidation';
 
 import { useSessionState } from '../../hooks/usePersistedState';
-import { clasificarSolicitud, etiquetaResultadoSolicitud, RESULTADOS_SOLICITUD } from '../../utils/clasificarSolicitud';
+import { clasificarSolicitud, RESULTADOS_SOLICITUD } from '../../utils/clasificarSolicitud';
+import { coincideResultado, etiquetaResultado, OPCIONES_RESULTADO, useFiltroResultado } from './utils/filtroResultado';
+import { CLAVE_FILTRO_SEGUIMIENTO, coincideSeguimiento, OPCIONES_SEGUIMIENTO } from './utils/filtrosDashboardLista';
 import { MetricasRotativas } from './components/MetricasRotativas';
 import { FASES_SEGUIMIENTO, obtenerFaseSolicitudCacheada, calcularMontoItemsSeguimiento } from '../../utils/faseSeguimiento';
 import { Etiqueta } from '../../components/Etiqueta';
@@ -67,8 +75,8 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
   const [anioHistorico, setAnioHistorico] = useState(() => filtroPeriodoInicial.anioHistorico || getAnioActualElSalvador());
   const [vendedorFilter, setVendedorFilter] = useSessionState('analisis_vendedor_filter', '');
   const [clienteSearch, setClienteSearch] = useSessionState('analisis_cliente_search', '');
-  const [resultadoFilter, setResultadoFilter] = useSessionState('analisis_resultado_filter', '');
-  const [seguimientoFilter, setSeguimientoFilter] = useSessionState('analisis_seguimiento_filter', '');
+  const [resultadoFilter, setResultadoFilter] = useFiltroResultado();
+  const [seguimientoFilter, setSeguimientoFilter] = useSessionState(CLAVE_FILTRO_SEGUIMIENTO, '');
   const [ordenarProductosPor, setOrdenarProductosPor] = useSessionState('analisis_top_prod_orden', 'veces'); // 'veces' | 'ganadas' | 'unidades' | 'anulaciones' | 'ventasPerdidas' | 'rechazos'
   const [pageVendedores, setPageVendedores] = useState(1);
   const [rangoAbierto, setRangoAbierto] = useState(false);
@@ -214,16 +222,11 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
         if (!normalizarBusqueda(s.cliente || '').includes(term)) return false;
       }
 
-      if (resultadoFilter) {
-        const resultado = s.resultado || clasificarSolicitud(s.productos, s.estado).resultado;
-        if (resultado !== resultadoFilter) return false;
-      }
+      // Resultado de la solicitud calculado por ítems (`resultadoSolicitud`); no lee `s.resultado`
+      if (!coincideResultado(s, resultadoFilter)) return false;
 
-      if (seguimientoFilter) {
-        const fase = obtenerFaseSolicitudCacheada(s);
-        if (seguimientoFilter === 'todas') return Boolean(fase);
-        if (fase?.fase !== seguimientoFilter) return false;
-      }
+      // Fase de seguimiento: la misma función que usa la lista de solicitudes (F8d, commit 12)
+      if (!coincideSeguimiento(s, seguimientoFilter)) return false;
 
       return true;
     });
@@ -243,25 +246,23 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
     let cotizadasConAnulaciones = 0;
     let anuladas = 0;
     let anuladasParcial = 0; // solicitudes con al menos un ítem anulado pero que no están totalmente anuladas
-    let ventasPerdidas = 0;
-    let rechazos = 0;
     let montoCotizadoTotal = 0;
     let montoPedidoTotal = 0;
     let totalDiasRespuesta = 0;
     let rfqConTiempoRespuesta = 0;
     let totalDiasCierre = 0;
     let pedidosConTiempoCierre = 0;
-    let ventasPerdidasSolicitudes = 0;
+    let ventasPerdidasSolicitudes = 0; // solicitudes con al menos un ítem en venta perdida
+    let solicitudesConPerdida = 0; // solicitudes con al menos un ítem en venta perdida o rechazo (F8d: regla única, estadoFinalItem)
     let totalDiasVentaPerdida = 0;
     let itemsConTiempoVentaPerdida = 0;
     solicitudesFiltradas.forEach((s) => {
       const clasificacion = clasificarSolicitud(s.productos, s.estado);
       const estado = clasificacion.estado;
       const resultado = s.resultado || clasificacion.resultado;
-      const decisiones = contarDecisiones(s);
-      ventasPerdidas += decisiones.ventasPerdidas;
-      rechazos += decisiones.rechazos;
-      if (decisiones.ventasPerdidas > 0) ventasPerdidasSolicitudes++;
+      const perdidas = contarPerdidas(s);
+      if (perdidas.ventasPerdidas > 0) ventasPerdidasSolicitudes++;
+      if (perdidas.ventasPerdidas + perdidas.rechazos > 0) solicitudesConPerdida++;
       if (estado === 'Pendiente') pendientes++;
       else if (estado === 'Cotizado') cotizadas++;
       else if (estado === 'Cotizado Parcial') cotizadasParcial++;
@@ -305,13 +306,14 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
             montoCotizadoTotal += unitario * cant;
           }
 
-          const esItemPedido = p.estadoItem === 'Pedido' || p.estadoItem === 'Comprado' || 
-            (estado === 'Pedido' && p.estadoItem !== 'Cotizado' && p.estadoItem !== 'Pendiente');
-          if (esItemPedido && unitario > 0) {
+          // "en pedidos": solo los ítems cuyo estado final es Ganado (pedido confirmado), la misma regla de los Directorios y los Historiales (F8d). No suman
+          // un ítem de venta perdida, rechazado o cancelado dentro de un Pedido guardado, ni un pedido aprobado sin notificar. La fórmula de precio no cambia.
+          if (estadoFinalItem(s, p) === ESTADO_FINAL.GANADO && unitario > 0) {
             montoPedidoTotal += unitario * cant;
           }
 
-          if (obtenerDecisionItem(s, p) === 'Venta Perdida') {
+          // "Reporte VP": solo los ítems de venta perdida con la regla única (`estadoFinalItem`), los mismos de "Ítems en venta perdida" (F8d, commit 9b).
+          if (decisionPerdidaItem(s, p) === 'Venta Perdida') {
             const fechaCotizacionItem = parseDate(p.fechaCotizacion || s.fechaCotizacion || s.fechaRespuesta);
             const fechaVentaPerdida = parseDate(
               p.fechaVentaPerdida ||
@@ -356,10 +358,17 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
       }
     });
 
-    const totalCotizadasDirectas = cotizadas + cotizadasParcial + pedidos + pedidosParcial;
-    const tasaConversion = totalCotizadasDirectas > 0 
-      ? ((pedidos / totalCotizadasDirectas) * 100).toFixed(1)
-      : 0;
+    // Conversión e Incidencia comercial por ítems (F8d): el estado final de cada ítem (`estadoFinalItem`, a través de `resumirEntidades`) decide qué es ganado,
+    // venta perdida, rechazo, anulado o abierto; cerrados = ganados + ventas perdidas + rechazos + anulados. Sin cerrados no hay porcentaje (`null`, "—").
+    const resumenItems = resumirEntidades(solicitudesFiltradas, () => 'todas')[0];
+    const itemsGanados = resumenItems?.ganadas ?? 0;
+    const itemsCerrados = resumenItems?.cerrados ?? 0;
+    const itemsAbiertos = resumenItems?.abiertos ?? 0;
+    const itemsVentaPerdida = resumenItems?.ventasPerdidas ?? 0;
+    // Ventas perdidas y rechazos en ítems: la misma fuente (`resumenItems`) para la fila del flujo, el KPI rotativo, la incidencia y la pestaña de la lista
+    const ventasPerdidas = itemsVentaPerdida;
+    const rechazos = resumenItems?.rechazos ?? 0;
+    const tasaConversion = itemsCerrados > 0 ? ((itemsGanados / itemsCerrados) * 100).toFixed(1) : null;
 
     const tiempoRespuestaDiasRaw = rfqConTiempoRespuesta > 0 
       ? (totalDiasRespuesta / rfqConTiempoRespuesta)
@@ -373,9 +382,7 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
     const tiempoVentaPerdidaInfo = formatearTiempoRespuesta(
       itemsConTiempoVentaPerdida > 0 ? totalDiasVentaPerdida / itemsConTiempoVentaPerdida : null
     );
-    const tasaVentaPerdida = total > 0
-      ? ((ventasPerdidasSolicitudes / total) * 100).toFixed(1)
-      : 0;
+    const tasaVentaPerdida = itemsCerrados > 0 ? ((itemsVentaPerdida / itemsCerrados) * 100).toFixed(1) : null;
 
     return {
       total,
@@ -385,6 +392,7 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
       ventasPerdidas,
       rechazos,
       ventasPerdidasSolicitudes,
+      solicitudesConPerdida,
       tasaVentaPerdida,
       cotizadas: cotizadas + cotizadasParcial,
       cotizadasCompletas: cotizadas,
@@ -397,6 +405,10 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
       pedidosConAnulaciones,
       cotizadasConAnulaciones,
       tasaConversion,
+      itemsGanados,
+      itemsCerrados,
+      itemsAbiertos,
+      itemsVentaPerdida,
       montoCotizadoTotal,
       montoPedidoTotal,
       tiempoPromedioDias: tiempoCierreInfo.valor,
@@ -430,21 +442,27 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
     .sort(compararProductos(ordenarProductosPor))
     .slice(0, 5), [solicitudesFiltradas, ordenarProductosPor]);
 
+  // Tabla Vendedores: la conversión y las solicitudes ganadas salen de `resumirEntidades` (la misma regla de los Directorios, F8d); el vendedor se agrupa por
+  // nombre normalizado, como el Directorio de Vendedores y el Historial. "Total", "Cotizadas" (con Comprado) y "Pedidos" siguen contando el estado guardado.
   const statsVendedores = useMemo(() => {
+    const resumenes = new Map(resumirEntidades(solicitudesFiltradas, claveVendedor).map((r) => [r.clave, r]));
     const map = {};
     solicitudesFiltradas.forEach((s) => {
-      const vend = s.vendedorNombre || 'Sin asignar';
-      if (!map[vend]) {
-        map[vend] = { nombre: vend, total: 0, cotizadas: 0, pedidos: 0, pedidosParciales: 0 };
+      const nombre = nombreVendedor(s);
+      const clave = claveVendedor(s);
+      if (!map[clave]) {
+        map[clave] = { clave, nombre, total: 0, cotizadas: 0, pedidos: 0, pedidosParciales: 0, ...camposConversionEntidad(resumenes.get(clave)) };
+      } else if (nombre.length > map[clave].nombre.length) {
+        map[clave].nombre = nombre; // el nombre más largo, como el Historial
       }
-      map[vend].total++;
+      map[clave].total++;
       if (['Cotizado', 'Cotizado Parcial', 'Pedido', 'Pedido Parcial', 'Comprado'].includes(s.estado)) {
-        map[vend].cotizadas++;
+        map[clave].cotizadas++;
       }
       if (s.estado === 'Pedido' || s.estado === 'Comprado') {
-        map[vend].pedidos++;
+        map[clave].pedidos++;
       } else if (s.estado === 'Pedido Parcial') {
-        map[vend].pedidosParciales = (map[vend].pedidosParciales || 0) + 1;
+        map[clave].pedidosParciales = (map[clave].pedidosParciales || 0) + 1;
       }
     });
     return Object.values(map).sort((a, b) => b.total - a.total);
@@ -454,18 +472,24 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
   const safePageVendedores = Math.min(pageVendedores, totalPagesVendedores);
   const paginatedVendedores = statsVendedores.slice((safePageVendedores - 1) * itemsPerPageVendedores, safePageVendedores * itemsPerPageVendedores);
 
+  // Top Clientes: la conversión sale de `resumirEntidades` (ítems ganados ÷ cerrados, como el Directorio de Clientes); el cliente se agrupa por nombre
+  // normalizado y un cliente en blanco es "Consumidor Final". "total" y "pedidos" (estado guardado, para la barra) siguen igual.
   const topClientes = useMemo(() => {
+    const resumenes = new Map(resumirEntidades(solicitudesFiltradas, claveCliente).map((r) => [r.clave, r]));
     const map = {};
     solicitudesFiltradas.forEach((s) => {
-      const cli = s.cliente?.trim() || 'Desconocido';
-      if (!map[cli]) {
-        map[cli] = { cliente: cli, total: 0, pedidos: 0, pedidosParciales: 0 };
+      const cli = nombreCliente(s);
+      const clave = claveCliente(s);
+      if (!map[clave]) {
+        map[clave] = { clave, cliente: cli, total: 0, pedidos: 0, pedidosParciales: 0, ...camposConversionEntidad(resumenes.get(clave)) };
+      } else if (cli.length > map[clave].cliente.length) {
+        map[clave].cliente = cli; // el nombre más largo, como el Directorio de Clientes
       }
-      map[cli].total++;
+      map[clave].total++;
       if (s.estado === 'Pedido' || s.estado === 'Comprado') {
-        map[cli].pedidos++;
+        map[clave].pedidos++;
       } else if (s.estado === 'Pedido Parcial') {
-        map[cli].pedidosParciales = (map[cli].pedidosParciales || 0) + 1;
+        map[clave].pedidosParciales = (map[clave].pedidosParciales || 0) + 1;
       }
     });
     let list = Object.values(map).sort((a, b) => b.total - a.total);
@@ -593,7 +617,7 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
     const filtrosActivos = [periodoDesc];
     if (vendedorFilter) filtrosActivos.push(`Vendedor: ${vendedorFilter}`);
     if (clienteSearch && clienteSearch.trim()) filtrosActivos.push(`Cliente: "${clienteSearch.trim()}"`);
-    if (resultadoFilter) filtrosActivos.push(`Resultado: ${etiquetaResultadoSolicitud(resultadoFilter)}`);
+    if (resultadoFilter) filtrosActivos.push(`Resultado: ${etiquetaResultado(resultadoFilter)}`);
     const labelCompleto = filtrosActivos.join(' | ');
 
     const fileSlug = periodo === 'custom'
@@ -675,7 +699,7 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
             <FiltroSelect
               value={resultadoFilter}
               onChange={(valor) => { setResultadoFilter(valor); setPageVendedores(1); }}
-              opciones={Object.values(RESULTADOS_SOLICITUD).map((resultado) => ({ value: resultado, label: etiquetaResultadoSolicitud(resultado) }))}
+              opciones={OPCIONES_RESULTADO}
               prefijo="Resultado:"
               peso={1.4}
               ariaLabel="Filtrar por resultado"
@@ -683,7 +707,7 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
             <FiltroSelect
               value={seguimientoFilter}
               onChange={(valor) => { setSeguimientoFilter(valor); setPageVendedores(1); }}
-              opciones={[{ value: 'todas', label: 'En seguimiento (todas)' }, ...Object.entries(FASES_SEGUIMIENTO).map(([fase, datos]) => ({ value: fase, label: datos.etiqueta }))]}
+              opciones={OPCIONES_SEGUIMIENTO}
               prefijo="Seguimiento:"
               etiquetaTodos="Todo"
               ariaLabel="Filtrar por seguimiento de cliente"
@@ -820,12 +844,12 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
                     Cálculo de la Métrica:
                   </p>
                   <div className="bg-slate-800/90 font-mono text-[10px] px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-emerald-300 font-semibold mb-2">
-                    (Pedidos Ganados ÷ Total Cotizadas) × 100
+                    (Ítems ganados ÷ Ítems cerrados) × 100
                   </div>
                   <ul className="text-slate-300 text-[10px] space-y-1 leading-tight list-disc pl-3">
-                    <li><strong className="text-white">Numerador:</strong> Solicitudes cerradas como Pedido (100% ganadas).</li>
-                    <li><strong className="text-white">Denominador:</strong> Total de solicitudes cotizadas (Cotizadas + Pedidos + Parciales).</li>
-                    <li><strong className="text-white">Excluye:</strong> Solicitudes que aún están en estado Pendiente (sin cotizar).</li>
+                    <li><strong className="text-white">Numerador:</strong> Ítems ganados (pedido confirmado).</li>
+                    <li><strong className="text-white">Denominador:</strong> Ítems cerrados: ganados, ventas perdidas, rechazos y anulaciones.</li>
+                    <li><strong className="text-white">Excluye:</strong> Ítems abiertos (Pendiente o Cotizado).</li>
                   </ul>
                 </div>
               </div>
@@ -836,11 +860,11 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
           </div>
           <div className="mt-3">
             <div className="text-2xl lg:text-3xl font-black text-slate-900 tracking-tight flex items-baseline gap-1">
-              {metricas.tasaConversion}
-              <span className={`text-sm font-bold ${theme.flujoEstados?.pedidos?.textColor || 'text-emerald-600'}`}>%</span>
+              {metricas.tasaConversion ?? '—'}
+              {metricas.tasaConversion !== null && <span className={`text-sm font-bold ${theme.flujoEstados?.pedidos?.textColor || 'text-emerald-600'}`}>%</span>}
             </div>
             <div className="text-xs font-medium text-slate-500 mt-1 flex items-center justify-between">
-              <span>{metricas.pedidos} ganadas {metricas.pedidosParciales > 0 && <span className="text-slate-400 font-normal">(+{metricas.pedidosParciales} parc.)</span>}</span>
+              <span title={describirConversionKpi(metricas)}>{subtextoItemsCerrados(metricas.itemsGanados, metricas.itemsCerrados)}</span>
               <span className="text-[11px] text-slate-600 font-bold group-hover:text-slate-900 group-hover:underline">Ver pedidos →</span>
             </div>
           </div>
@@ -1026,7 +1050,8 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
                 barGradient: 'from-seguimiento-claro to-seguimiento',
                 subGradient: 'from-seguimiento-soft to-seguimiento-claro',
                 textColor: 'text-seguimiento',
-                desc: 'Cotizadas en revisión, prórroga o vencidas (ya incluidas en Respondido por Compras)',
+                desc: DESCRIPCION_EN_SEGUIMIENTO,
+                titulo: TITULO_EN_SEGUIMIENTO,
                 completas: metricas.enSeguimiento.solicitudes,
                 parciales: 0,
                 subdetail: metricas.enSeguimiento.solicitudes > 0
@@ -1064,7 +1089,11 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
                 desc: 'Ítems cotizados que no se concretaron',
                 completas: metricas.ventasPerdidas,
                 parciales: metricas.rechazos,
-                subdetail: `${metricas.ventasPerdidas} ventas perdidas · ${metricas.rechazos} rechazos`,
+                subdetail: textoItemsEnSolicitudes(metricas.ventasPerdidas + metricas.rechazos, metricas.solicitudesConPerdida),
+                tituloSubdetail: `${metricas.ventasPerdidas} ventas perdidas · ${metricas.rechazos} rechazos`,
+                tituloCompletas: `${metricas.ventasPerdidas} ventas perdidas`,
+                tituloParciales: `${metricas.rechazos} rechazos`,
+                sinPorcentaje: true, // cuenta ítems, no solicitudes: no es un porcentaje de las solicitudes del período (podría pasar de 100 %)
                 ruta: 'ventas-perdidas'
               }
             ].map((item) => {
@@ -1098,7 +1127,7 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
                           </span>
                           <ChevronRight size={13} className="text-slate-400 group-hover:translate-x-0.5 transition-transform" />
                         </div>
-                        <p className="text-[11px] text-slate-400 font-medium">
+                        <p className="text-[11px] text-slate-400 font-medium" title={item.titulo}>
                           {item.desc}
                         </p>
                       </div>
@@ -1108,12 +1137,14 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
                         <span className={`text-base font-black ${item.textColor} font-mono`}>
                           {item.count}
                         </span>
-                        <Etiqueta tono="suave" tamano="normal" mono>
-                          {porcentaje}%
-                        </Etiqueta>
+                        {!item.sinPorcentaje && (
+                          <Etiqueta tono="suave" tamano="normal" mono>
+                            {porcentaje}%
+                          </Etiqueta>
+                        )}
                       </div>
                       {item.subdetail && (
-                        <span className="text-[10px] font-medium text-slate-400 block mt-0.5">
+                        <span className="text-[10px] font-medium text-slate-400 block mt-0.5" title={item.tituloSubdetail}>
                           {item.subdetail}
                         </span>
                       )}
@@ -1122,30 +1153,33 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
 
                   {/* Barra corporativa con micro-regla y segmentación */}
                   <div className="relative w-full h-2.5 bg-slate-200/60 rounded-md p-0.5 border border-slate-200/80 shadow-inner overflow-hidden flex items-center">
-                    {/* Ticks guía de escala 25%, 50%, 75% */}
-                    <div className="absolute inset-0 flex justify-between px-[25%] pointer-events-none opacity-25 z-0">
-                      <div className="w-px h-full bg-slate-400" />
-                      <div className="w-px h-full bg-slate-400" />
-                    </div>
+                    {/* Ticks guía de escala 25%, 50%, 75% (la fila de ítems no es una escala de porcentaje) */}
+                    {!item.sinPorcentaje && (
+                      <div className="absolute inset-0 flex justify-between px-[25%] pointer-events-none opacity-25 z-0">
+                        <div className="w-px h-full bg-slate-400" />
+                        <div className="w-px h-full bg-slate-400" />
+                      </div>
+                    )}
 
                     {/* Barra rellena proporcional */}
-                    {porcentaje > 0 && (
+                    {/* Con `sinPorcentaje` (ítems, no solicitudes) la barra deja de ser un porcentaje: queda llena y solo reparte el total entre sus dos segmentos */}
+                    {(item.sinPorcentaje ? item.count > 0 : porcentaje > 0) && (
                       <div 
                         className="h-full rounded-xs flex overflow-hidden shadow-xs transition-all duration-700 relative z-10"
-                        style={{ width: `${porcentaje}%` }}
+                        style={{ width: `${item.sinPorcentaje ? 100 : porcentaje}%` }}
                       >
                         {/* Segmento principal (Completas) */}
                         <div 
                           className={`h-full bg-gradient-to-r ${item.barGradient} transition-all duration-500`}
                           style={{ width: pctParciales > 0 ? `${pctCompletas}%` : '100%' }}
-                          title={item.completas ? `${item.completas} completas` : undefined}
+                          title={item.tituloCompletas || (item.completas ? `${item.completas} completas` : undefined)}
                         />
                         {/* Segmento secundario (Parciales si existen) */}
                         {pctParciales > 0 && (
                           <div 
                             className={`h-full bg-gradient-to-r ${item.subGradient || item.barGradient} border-l border-white/40 transition-all duration-500`}
                             style={{ width: `${pctParciales}%` }}
-                            title={`${item.parciales} parciales`}
+                            title={item.tituloParciales || `${item.parciales} parciales`}
                           />
                         )}
                       </div>
@@ -1207,11 +1241,9 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
                         <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11px]">
                           <span className="font-bold text-slate-800">{c.total}</span>
                           <span className="text-slate-400 text-[10px]">{pluralizar(c.total, 'solicitud', 'solicitudes')}</span>
-                          {c.pedidos > 0 && (
-                            <Etiqueta tono="exito" mono title={`${c.pedidos} ${pluralizar(c.pedidos, 'pedido ganado', 'pedidos ganados')}`}>
-                              {pedidosPct}% conv
-                            </Etiqueta>
-                          )}
+                          <Etiqueta tono={c.conversion === null ? 'suave' : 'neutral'} mono titulo={describirConversionEntidad(c)}>
+                            {formatearConversion(c.conversion)} conv
+                          </Etiqueta>
                         </div>
                       </div>
 
@@ -1499,17 +1531,14 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
                       <th className="py-2.5 px-3 text-center whitespace-nowrap">Total Solicitudes</th>
                       <th className="py-2.5 px-3 text-center whitespace-nowrap">Cotizadas</th>
                       <th className="py-2.5 px-3 text-center whitespace-nowrap">Pedidos</th>
-                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Efectividad</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap" title={TITULO_CONVERSION}>Conversión</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700">
-                    {paginatedVendedores.map((v, i) => {
-                      const efectividad = v.cotizadas > 0 
-                        ? Math.round((v.pedidos / v.cotizadas) * 100) 
-                        : 0;
+                    {paginatedVendedores.map((v) => {
                       return (
-                        <tr 
-                          key={i} 
+                        <tr
+                          key={v.clave}
                           onClick={() => navigate(`/analisis/vendedor/${encodeURIComponent(v.nombre)}`)}
                           className="hover:bg-slate-50/80 transition-colors cursor-pointer"
                           title={`Ver historial de ${v.nombre}`}
@@ -1524,8 +1553,8 @@ export const AnalisisEstadisticas = ({ role, solicitudes = [], ordenesCompra = [
                           <td className="py-2.5 px-3 text-center font-mono text-slate-600 whitespace-nowrap">{v.cotizadas}</td>
                           <td className={`py-2.5 px-3 text-center font-mono font-bold ${theme.flujoEstados?.pedidos?.textColor || 'text-emerald-700'} whitespace-nowrap`}>{v.pedidos}</td>
                           <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                            <Etiqueta tono="exito" mono>
-                              {efectividad}%
+                            <Etiqueta tono={v.conversion === null ? 'suave' : 'neutral'} mono titulo={describirConversionEntidad(v)}>
+                              {formatearConversion(v.conversion)}
                             </Etiqueta>
                           </td>
                         </tr>

@@ -22,7 +22,7 @@ import { exportarMovimientosExcel } from '../../utils/exportarExcel';
 import { Etiqueta } from '../../components/Etiqueta';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
-import { obtenerDecisionItem } from './utils/decisionMetrics';
+import { decisionItem } from './utils/perdidasPorItem';
 import { normalizarDecisionFilter, obtenerConfiguracionDecision, obtenerEstadoDecision } from './utils/decisionFilter';
 import { ModalConsultaVentaPerdida } from '../../components/vendedor/ModalConsultaVentaPerdida';
 import { ModalConsultaDecisionItem } from '../../components/pedidos/negociacion/ModalConsultaDecisionItem';
@@ -394,7 +394,7 @@ export const DetalleProductoHistorial = ({ role, solicitudes = [], ordenesCompra
         // Coincidencia estricta e idéntica por SKU (no agrupa similares, preserva puntos, plecas, guiones y comas)
         if (pSku && pSku === targetSku) {
           if (soloAnulados) {
-            const decision = obtenerDecisionItem(s, p);
+            const decision = decisionItem(s, p);
             if (decision !== obtenerEstadoDecision(decisionFilter)) return;
           }
           if (desc && (!nombreOficial || nombreOficial === decodedSearch)) {

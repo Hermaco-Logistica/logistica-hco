@@ -11,7 +11,7 @@ vi.mock('../../utils/exportarExcel', () => ({ exportarTodosLosMovimientosExcel: 
 import { AnalisisEstadisticas as Vista } from './AnalisisEstadisticas';
 import { exportarTodosLosMovimientosExcel } from '../../utils/exportarExcel';
 import { reiniciarObservadorVisible } from '../../utils/observadorVisible';
-import { RESULTADOS_SOLICITUD } from '../../utils/clasificarSolicitud';
+import { RESULTADOS_FILTRO } from './utils/filtroResultado';
 import { FASES_SEGUIMIENTO } from '../../utils/faseSeguimiento';
 import { reiniciarCapasParaPruebas } from '../../components/filtros/capasAtras';
 import { cargarFiltroPeriodoStorage, PERIODO_POR_DEFECTO } from '../../utils/dateValidation';
@@ -32,7 +32,7 @@ const SOL = Array.from({ length: 60 }, (_, i) => ({
   fechaS: dia((i * 7) % 420), fechaCreacion: dia((i * 7) % 420),
   productos: [{ desc: i % 5 === 0 ? 'bomba centrífuga' : 'válvula', marca: 'X', cantidad: 2, estadoItem: ESTADOS[i % 4] === 'Pedido' ? 'Pedido' : 'Cotizado', precio: 100 }]
 }));
-const RES = Object.values(RESULTADOS_SOLICITUD);
+const RES = RESULTADOS_FILTRO;
 const FASE = Object.keys(FASES_SEGUIMIENTO)[0];
 const ANIO = HOY.getUTCFullYear();
 
@@ -61,10 +61,10 @@ const GOLD = {
   'rango': 15,
   'rango solo desde': 9,
   'cliente bomba (hist.)': 15,
-  'resultado (hist.)': 60,
+  'resultado (hist.)': 15, // F8d commit 10: era 60 con el primer valor del vocabulario anterior; ahora "Ganada" (las 15 solicitudes Pedido de las 60)
   'seguimiento todas (hist.)': 44,
   'seguimiento fase (hist.)': 0,
-  'combo': 3,
+  'combo': 1, // F8d commit 10: era 3 con el primer resultado del vocabulario anterior; ahora el filtro es "Ganada" (RES[0]) y se calcula por ítems
 };
 
 const mm = (m) => { window.matchMedia = () => ({ matches: m, addEventListener() {}, removeEventListener() {} }); };
@@ -168,8 +168,8 @@ describe('Análisis y Estadísticas: filtrado', () => {
     fireEvent.change(screen.getByLabelText('Filtrar por cliente'), { target: { value: 'bomba' } });
     expect(guardado('analisis_cliente_search')).toBe('bomba');
     fireEvent.click(screen.getByRole('combobox', { name: 'Filtrar por resultado' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Completo' }));
-    expect(guardado('analisis_resultado_filter')).not.toBe('');
+    fireEvent.click(screen.getByRole('option', { name: 'Ganada' }));
+    expect(guardado('analisis_resultado_filter')).toBe('Ganada');
     fireEvent.click(screen.getByRole('combobox', { name: 'Filtrar por seguimiento de cliente' }));
     fireEvent.click(screen.getByRole('option', { name: 'En seguimiento (todas)' }));
     expect(guardado('analisis_seguimiento_filter')).toBe('todas');

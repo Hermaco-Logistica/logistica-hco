@@ -179,8 +179,8 @@ describe('otras pestañas y enlaces', () => {
 
 /**
  * Cruce con el dashboard: el número de cada fila ("Pendiente de Cotizar", "Respondido por Compras", "Pedidos Confirmados / Cerrados" y los
- * parciales del desglose de pedidos) es el contador de la pestaña del mismo nombre, con el mismo período, vendedor y cliente. Las diferencias
- * que sí quedan: el dashboard además aplica "Resultado" y "En seguimiento", y su fila de Pedidos no cuenta "Comprado" sin ítems.
+ * parciales del desglose de pedidos) es el contador de la pestaña del mismo nombre, con el mismo período, vendedor y cliente. La lista aplica además "Resultado" y "En seguimiento" desde el commit 12
+ * (sin filtros activos no cambian la lista), y la diferencia que queda es que la fila de Pedidos del dashboard no cuenta "Comprado" sin ítems.
  */
 describe('cruce con las filas del dashboard (mismo período, vendedor y cliente)', () => {
   const MAS = [

@@ -407,12 +407,12 @@ describe('Paridad Historial–Directorio con los mismos filtros', () => {
   });
 
   it('con el filtro de resultado del dashboard el Directorio recorta y el Historial no: diferencia conocida (se documenta, no se arregla)', async () => {
-    aplicar({ analisis_resultado_filter: 'completo' });
+    aplicar({ analisis_resultado_filter: 'Ganada' });
     directorio(DATOS);
     await esperar();
     const d = cifrasDirectorio();
     cleanup();
-    aplicar({ analisis_resultado_filter: 'completo' });
+    aplicar({ analisis_resultado_filter: 'Ganada' });
     historial({ solicitudes: DATOS });
     await esperar();
     expect(cifrasHistorial().titulo.startsWith(d?.titulo ?? '\u0000')).toBe(false);

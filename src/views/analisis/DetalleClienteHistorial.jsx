@@ -23,7 +23,7 @@ import { exportarMovimientosExcel } from '../../utils/exportarExcel';
 import { Etiqueta } from '../../components/Etiqueta';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
-import { obtenerDecisionItem } from './utils/decisionMetrics';
+import { decisionItem } from './utils/perdidasPorItem';
 import { normalizarDecisionFilter, obtenerConfiguracionDecision, obtenerEstadoDecision } from './utils/decisionFilter';
 import { ModalConsultaVentaPerdida } from '../../components/vendedor/ModalConsultaVentaPerdida';
 import { ModalConsultaDecisionItem } from '../../components/pedidos/negociacion/ModalConsultaDecisionItem';
@@ -410,7 +410,7 @@ export const DetalleClienteHistorial = ({ role, solicitudes = [], ordenesCompra 
 
         const productosVisibles = soloAnulados
           ? productosLista.filter((p) => {
-            const decision = obtenerDecisionItem(s, p);
+            const decision = decisionItem(s, p);
             return decision === obtenerEstadoDecision(decisionFilter);
           })
           : productosLista;

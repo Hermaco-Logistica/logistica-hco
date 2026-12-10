@@ -21,6 +21,10 @@ import { FASES_SEGUIMIENTO } from '../../utils/faseSeguimiento';
 import { Etiqueta } from '../../components/Etiqueta';
 import { BarraApilada } from '../../components/BarraApilada';
 import { describirConversion, formatearConversion } from './utils/resumenProductos';
+import { describirConversionEntidad } from './utils/resumenEntidades';
+import { describirConversionKpi, subtextoCerradosCorto } from './utils/textosConversion';
+import { textoItemsEnSolicitudes } from './utils/perdidasPorItem';
+import { DESCRIPCION_EN_SEGUIMIENTO, TITULO_EN_SEGUIMIENTO } from './utils/textosSeguimiento';
 import { segmentosDeVolumen } from './utils/segmentosVolumen';
 import { FiltroSegmentado } from '../../components/filtros';
 import { OPCIONES_PERIODO } from './opcionesPeriodo';
@@ -52,7 +56,7 @@ function StatChip({ icon: Icon, iconBg, iconColor, value, unit, label }) {
 }
 
 /** Fila de lista tipo "Recently uploaded" — avatar iniciales + nombre + badge derecha, con soporte para barra de progreso */
-function ListRow({ initials, title, subtitle, badgeValue, badgeTono, onClick, index, total, pedidos, maxTotal, theme }) {
+function ListRow({ initials, title, subtitle, badgeValue, badgeTono, onClick, index, total, pedidos, conversion, tituloConversion, maxTotal, theme }) {
   if (total !== undefined && maxTotal !== undefined) {
     const pct = Math.max(5, Math.round((total / maxTotal) * 100));
     const pedidosRatio = total > 0 ? (pedidos / total) : 0;
@@ -75,8 +79,8 @@ function ListRow({ initials, title, subtitle, badgeValue, badgeTono, onClick, in
             </p>
             <div className="flex items-center gap-1.5 shrink-0">
               <span className="text-xs font-bold text-slate-900 font-mono">{total}</span>
-              <Etiqueta tono="exito" mono>
-                {pedidosPct}%
+              <Etiqueta tono={conversion === null || conversion === undefined ? 'suave' : 'neutral'} mono titulo={tituloConversion}>
+                {formatearConversion(conversion)}
               </Etiqueta>
             </div>
           </div>
@@ -233,15 +237,15 @@ function MobileHeroCard({ metricas, formatearDinero, onVerPedidos }) {
         <div className="flex items-center justify-between mb-1">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Conversión a Pedido</p>
-            <p className="text-[11px] text-slate-400 font-medium">Cotizadas → Ganadas</p>
+            <p className="text-[11px] text-slate-400 font-medium">Ítems ganados ÷ cerrados</p>
           </div>
         </div>
 
         <div className="flex items-center justify-center py-2 mt-1">
           <RingStat pct={pct} isVisible={isInView}>
-            <span className="text-3xl font-black text-slate-900 tracking-tight">{animatedTasa.toFixed(1)}%</span>
-            <span className="text-[10px] font-semibold text-slate-400 mt-0.5">
-              {metricas.pedidos} ganadas{metricas.pedidosParciales > 0 ? ` (+${metricas.pedidosParciales} parc)` : ''}
+            <span className="text-3xl font-black text-slate-900 tracking-tight">{metricas.tasaConversion === null ? '—' : `${animatedTasa.toFixed(1)}%`}</span>
+            <span className="text-[10px] font-semibold text-slate-400 mt-0.5" title={describirConversionKpi(metricas)}>
+              {subtextoCerradosCorto(metricas.itemsGanados, metricas.itemsCerrados)}
             </span>
           </RingStat>
         </div>
@@ -337,7 +341,8 @@ function MobileFlujoCard({ theme, metricas, onVerTodas, onVerEstado }) {
       barGradient: 'from-seguimiento-claro to-seguimiento',
       subGradient: 'from-seguimiento-soft to-seguimiento-claro',
       textColor: 'text-seguimiento',
-      desc: 'Cotizadas en revisión, prórroga o vencidas (ya incluidas en Respondido por Compras)',
+      desc: DESCRIPCION_EN_SEGUIMIENTO,
+      titulo: TITULO_EN_SEGUIMIENTO,
       completas: metricas.enSeguimiento?.solicitudes || 0,
       parciales: 0,
       subdetail: metricas.enSeguimiento?.solicitudes > 0
@@ -375,7 +380,11 @@ function MobileFlujoCard({ theme, metricas, onVerTodas, onVerEstado }) {
       desc: 'Ítems cotizados que no se concretaron',
       completas: metricas.ventasPerdidas,
       parciales: metricas.rechazos,
-      subdetail: `${metricas.ventasPerdidas} ventas perdidas · ${metricas.rechazos} rechazos`,
+      subdetail: textoItemsEnSolicitudes(metricas.ventasPerdidas + metricas.rechazos, metricas.solicitudesConPerdida),
+      tituloSubdetail: `${metricas.ventasPerdidas} ventas perdidas · ${metricas.rechazos} rechazos`,
+      tituloCompletas: `${metricas.ventasPerdidas} ventas perdidas`,
+      tituloParciales: `${metricas.rechazos} rechazos`,
+      sinPorcentaje: true, // cuenta ítems, no solicitudes: no es un porcentaje de las solicitudes del período (podría pasar de 100 %)
       ruta: 'ventas-perdidas'
     }
   ];
@@ -411,6 +420,7 @@ function MobileFlujoCard({ theme, metricas, onVerTodas, onVerEstado }) {
               <div 
                 key={item.tipo}
                 onClick={() => onVerEstado && onVerEstado(item.ruta || item.tipo)}
+                title={item.titulo}
                 className="p-3 bg-slate-50/70 active:bg-slate-100 rounded-2xl border border-slate-200/60 transition-all cursor-pointer"
               >
                 <div className="flex items-center justify-between mb-2">
@@ -426,7 +436,7 @@ function MobileFlujoCard({ theme, metricas, onVerTodas, onVerEstado }) {
                         <ChevronRight size={12} className="text-slate-400 shrink-0" />
                       </div>
                       {item.subdetail && (
-                        <p className="text-[10px] text-slate-400 font-medium truncate mt-0.5">
+                        <p className="text-[10px] text-slate-400 font-medium truncate mt-0.5" title={item.tituloSubdetail}>
                           {item.subdetail}
                         </p>
                       )}
@@ -436,36 +446,42 @@ function MobileFlujoCard({ theme, metricas, onVerTodas, onVerEstado }) {
                     <span className={`text-sm font-black ${item.textColor} font-mono`}>
                       {item.count}
                     </span>
-                    <Etiqueta tono="suave" mono>
-                      {porcentaje}%
-                    </Etiqueta>
+                    {!item.sinPorcentaje && (
+                      <Etiqueta tono="suave" mono>
+                        {porcentaje}%
+                      </Etiqueta>
+                    )}
                   </div>
                 </div>
 
                 {/* Barra corporativa con micro-regla y segmentación */}
                 <div className="relative w-full h-2 bg-slate-200/60 rounded-md p-0.5 border border-slate-200/80 shadow-inner overflow-hidden flex items-center">
-                  {/* Ticks guía de escala 25%, 50%, 75% */}
-                  <div className="absolute inset-0 flex justify-between px-[25%] pointer-events-none opacity-25 z-0">
-                    <div className="w-px h-full bg-slate-400" />
-                    <div className="w-px h-full bg-slate-400" />
-                  </div>
+                  {/* Ticks guía de escala 25%, 50%, 75% (la fila de ítems no es una escala de porcentaje) */}
+                  {!item.sinPorcentaje && (
+                    <div className="absolute inset-0 flex justify-between px-[25%] pointer-events-none opacity-25 z-0">
+                      <div className="w-px h-full bg-slate-400" />
+                      <div className="w-px h-full bg-slate-400" />
+                    </div>
+                  )}
 
-                  {/* Barra rellena proporcional */}
-                  {porcentaje > 0 && (
+                  {/* Barra rellena proporcional; con `sinPorcentaje` (ítems, no solicitudes) queda llena y solo reparte el total entre sus dos segmentos */}
+                  {(item.sinPorcentaje ? item.count > 0 : porcentaje > 0) && (
                     <div 
                       className="h-full rounded-xs flex overflow-hidden shadow-xs transition-all duration-700 relative z-10"
-                      style={{ width: `${porcentaje}%` }}
+                      style={{ width: `${item.sinPorcentaje ? 100 : porcentaje}%` }}
                     >
                       {/* Segmento principal (Completas) */}
                       <div 
                         className={`h-full bg-gradient-to-r ${item.barGradient} transition-all duration-500`}
                         style={{ width: pctParciales > 0 ? `${pctCompletas}%` : '100%' }}
+                        title={item.tituloCompletas}
                       />
                       {/* Segmento secundario (Parciales si existen) */}
                       {pctParciales > 0 && (
                         <div 
                           className={`h-full bg-gradient-to-r ${item.subGradient || item.barGradient} border-l border-white/40 transition-all duration-500`}
                           style={{ width: `${pctParciales}%` }}
+                          title={item.tituloParciales}
                         />
                       )}
                     </div>
@@ -690,13 +706,14 @@ export const AnalisisEstadisticasMobile = ({
 }) => {
   const maxVendedoresTotal = statsVendedores[0]?.total || 1;
   const vendedoresRows = statsVendedores.slice(0, 5).map((v, idx) => {
-    const efectividad = v.cotizadas > 0 ? Math.round((v.pedidos / v.cotizadas) * 100) : 0;
     return {
       initials: v.nombre[0] || 'V',
       title: v.nombre,
       subtitle: `${v.total} ${pluralizar(v.total, 'solicitud', 'solicitudes')} · ${v.cotizadas} cotizadas`,
-      badgeValue: `${efectividad}% conv`,
-      badgeTono: 'exito',
+      badgeValue: `${formatearConversion(v.conversion)} conv`,
+      badgeTono: v.conversion === null || v.conversion === undefined ? 'suave' : 'neutral',
+      conversion: v.conversion,
+      tituloConversion: describirConversionEntidad(v),
       index: idx,
       total: v.total,
       pedidos: v.pedidos,
@@ -707,13 +724,14 @@ export const AnalisisEstadisticasMobile = ({
 
   const maxClientesTotal = topClientes[0]?.total || 1;
   const clientesRows = topClientes.slice(0, 5).map((c, idx) => {
-    const efectividad = c.cotizadas > 0 ? Math.round((c.pedidos / c.cotizadas) * 100) : 0;
     return {
       initials: c.cliente[0] || 'C',
       title: c.cliente,
       subtitle: `${c.total} ${pluralizar(c.total, 'solicitud', 'solicitudes')}`,
-      badgeValue: `${efectividad}% conv`,
-      badgeTono: 'neutral',
+      badgeValue: `${formatearConversion(c.conversion)} conv`,
+      badgeTono: c.conversion === null || c.conversion === undefined ? 'suave' : 'neutral',
+      conversion: c.conversion,
+      tituloConversion: describirConversionEntidad(c),
       index: idx,
       total: c.total,
       pedidos: c.pedidos,

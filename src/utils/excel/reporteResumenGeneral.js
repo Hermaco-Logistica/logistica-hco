@@ -34,7 +34,13 @@ export async function exportarResumenGeneralExcel({ metricas, topProductos, stat
       { Métrica: 'Pedidos Ganados (Total)', Valor: metricas.pedidos || 0 },
       { Métrica: 'Pedidos Completos', Valor: metricas.pedidosCompletos || 0 },
       { Métrica: 'Pedidos Parciales', Valor: metricas.pedidosParciales || 0 },
-      { Métrica: 'Tasa de Conversión (%)', Valor: `${metricas.tasaConversion || 0}%` },
+      // Conversión e Incidencia comercial por ítems (F8d): ganados ÷ cerrados y ventas perdidas ÷ cerrados; sin ítems cerrados no hay porcentaje ("—")
+      { Métrica: 'Conversión (%): ítems ganados ÷ ítems cerrados', Valor: metricas.tasaConversion === null || metricas.tasaConversion === undefined ? '—' : `${metricas.tasaConversion}%` },
+      { Métrica: 'Incidencia comercial (%): ítems en venta perdida ÷ ítems cerrados', Valor: metricas.tasaVentaPerdida === null || metricas.tasaVentaPerdida === undefined ? '—' : `${metricas.tasaVentaPerdida}%` },
+      { Métrica: 'Ítems ganados', Valor: metricas.itemsGanados || 0 },
+      { Métrica: 'Ítems en venta perdida', Valor: metricas.itemsVentaPerdida || 0 },
+      { Métrica: 'Ítems cerrados (ganados, ventas perdidas, rechazos y anulaciones)', Valor: metricas.itemsCerrados || 0 },
+      { Métrica: 'Ítems abiertos (no cuentan en la conversión)', Valor: metricas.itemsAbiertos || 0 },
       { Métrica: 'Monto Cotizado Total ($)', Valor: Number(metricas.montoCotizadoTotal || 0) },
       { Métrica: 'Monto en Pedidos ($)', Valor: Number(metricas.montoPedidoTotal || 0) },
       { Métrica: 'Tiempo Promedio de Cierre (Vendedor)', Valor: metricas.tiempoCierreInfo?.textoCorto || '---' },
@@ -47,7 +53,7 @@ export async function exportarResumenGeneralExcel({ metricas, topProductos, stat
       periodoLabel,
       headers: ['Métrica', 'Valor'],
       rows: kpis,
-      colsWidths: [{ wch: 32 }, { wch: 24 }]
+      colsWidths: [{ wch: 62 }, { wch: 24 }]
     });
     XLSX.utils.book_append_sheet(wb, wsKpis, 'Resumen General');
   }
