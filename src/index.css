@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./styles/tokens.css";
+@import "./styles/fuentes.css";
 
 /* REGLA DE SUPERFICIES: al usar `surface` o <Card> no añadas bg-*, shadow-* ni border decorativo. En el CSS compilado
    .bg-white y .shadow-* van DESPUÉS de .surface y la sobrescriben. Quedan permitidos: radio propio si la pieza lo necesita
@@ -103,7 +104,7 @@
   }
 
   body {
-    font-family: var(--tf-font-sans);
+    font-family: var(--font-sans);
     color: var(--tf-color-text-primary);
     background-color: var(--tf-color-bg-app);
   }
@@ -343,7 +344,7 @@
   .tf-app-shell {
     --tf-pad-x: 0.875rem;
     background-color: var(--tf-color-bg-app);
-    font-family: var(--tf-font-sans);
+    font-family: var(--font-sans);
   }
   @media (min-width: 640px) { .tf-app-shell { --tf-pad-x: 1.25rem; } }
   @media (min-width: 768px) { .tf-app-shell { --tf-pad-x: 1.5rem; } }
