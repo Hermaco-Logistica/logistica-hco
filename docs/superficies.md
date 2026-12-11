@@ -30,7 +30,7 @@ menú o de un popover es **plano**: la elevación la pone el contenedor.
 - `surface`: fondo `--color-surface`, `--radius-card` (24 px) y `--shadow-reposo`, sin borde.
 - `surface-flotante`: fondo y `--shadow-flotante`; el radio lo pone cada pieza (`rounded-3xl`, `rounded-xl`…).
 - `surface-plana`: fondo y radio de tarjeta, sin sombra ni borde. Para superficies dentro de otra superficie, de un modal, menú o popover.
-- Menús anclados a un campo (`MenuAnclado`, filtros de escritorio): `bg-surface` + `shadow-menu`, sin contorno y sin `surface-flotante` (su sombra lateral de 64 px se recortaría con un `clip-path`). El campo abierto y el menú se leen como una pieza: mismo fondo y sin el radio del lado de unión. Ver docs/filtros.md.
+- Menús anclados a un campo (`MenuAnclado`, filtros de escritorio): `bg-filtro-abierto` + `shadow-menu`, sin contorno y sin `surface-flotante` (su sombra lateral de 64 px se recortaría con un `clip-path`). El campo abierto y el menú se leen como una pieza: mismo fondo y sin el radio del lado de unión. Ver docs/filtros.md.
 - `.tf-tabla-card`: `surface` con padding de 0.75 rem; `.tf-tabla-card--plana`: la variante sin sombra (dentro de modales). `.tf-surface-panel`: `surface`.
 - `<Card>` (`components/ui/Card.jsx`): usa `surface`; acepta `as`, `className` y `padding` (`none`, `sm`, `md`).
 - Botones: `<Button>`, `AccionItemButton` y `ModalBoton` llevan `shadow-boton hover:shadow-boton-hover active:shadow-boton-activo` (y `disabled:shadow-none`).
@@ -77,5 +77,5 @@ La sombra de reposo se extiende unos 24 px a los lados y unos 36 px abajo; un an
 - **`BarraFiltros`:** `surface` (sombra de reposo, sin borde). En la hoja móvil, los bloques son `surface-plana` sobre `bg-background` y la hoja es `surface-flotante`.
 - **`FiltroPestanas` con `sticky`:** en reposo una tarjeta `surface` (`rounded-xl`); pegada, una franja `bg-surface` opaca de ancho completo, sin sombra ni borde. Las dos capas se cruzan animando solo `opacity` y `transform`.
 - **`ChipsFiltroContexto`:** chip `surface` de 28 px; con `plana`, `surface-plana` (cuando va dentro de otra superficie).
-- **Menús de los selects de escritorio (`MenuAnclado`):** `bg-surface` + `shadow-menu`, sin contorno (ver §3).
+- **Menús de los selects de escritorio (`MenuAnclado`):** `bg-filtro-abierto` + `shadow-menu`, sin contorno (ver §3).
 - **`ModalRango`:** `Modal variante="hoja"`: hoja inferior en móvil y tarjeta centrada de 384 px desde `sm`, con `surface-flotante`.

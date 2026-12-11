@@ -7,6 +7,7 @@ export { FiltroConmutador } from './FiltroConmutador';
 export { BotonLimpiar } from './BotonLimpiar';
 export { ContadorResultados } from './ContadorResultados';
 export { BotonExportar } from './BotonExportar';
+export { PanelSugerencias } from './PanelSugerencias';
 export { FiltroFechasContenedor } from './FiltroFechasContenedor';
 export { FiltroFechaCampo } from './FiltroFechaCampo';
 export { FiltroFechas } from './FiltroFechas';

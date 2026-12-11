@@ -2,6 +2,7 @@ import React from 'react';
 import { PageContainer } from '../../../components/ui/PageContainer';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { ModalProductoLocal } from '../../../components/vendedor/ModalProductoLocal';
+import { PanelSugerencias } from '../../../components/filtros/PanelSugerencias';
 
 export const NuevaRFQView = ({ viewModel }) => {
   const { Loader2, PlusCircle, X, Package, StickyActionBar, ModalBloqueoCotizaciones, guardarProductoLocal, addFila, buscandoCliente, buscandoMarca, buscandoProducto, buscarMarcasConDebounce, buscarProductosConDebounce, cliente, comentariosVendedor, errorCliente, errorMarca, indiceSugerenciaActiva, indiceSugerenciaMarca, indiceSugerenciaProducto, loading, manejarTeclasCliente, manejarTeclasMarca, manejarTeclasProducto, modalNuevoProd, mostrarSugerencias, mostrarSugerenciasMarca, mostrarSugerenciasProducto, productos, removeFila, seleccionarSugerenciaCliente, seleccionarSugerenciaMarca, seleccionarSugerenciaProducto, setCliente, setComentariosVendedor, setIndiceSugerenciaActiva, setIndiceSugerenciaMarca, setIndiceSugerenciaProducto, setModalNuevoProd, setMostrarSugerencias, setMostrarSugerenciasMarca, setMostrarSugerenciasProducto, setValidez, sugerenciasCliente, sugerenciasMarca, sugerenciasProducto, updateMarcaState, updateProducto, validez, guardarRFQ } = viewModel;
@@ -50,35 +51,17 @@ export const NuevaRFQView = ({ viewModel }) => {
             />
 
             {mostrarSugerencias && cliente.trim().length >= 2 && (
-              <div className="surface-flotante absolute z-20 mt-2 w-full max-h-56 overflow-y-auto rounded-xl">
-                {buscandoCliente && (
-                  <div className="px-4 py-3 text-xs font-bold text-slate-500">Buscando clientes guardados...</div>
-                )}
-
-                {!buscandoCliente && !errorCliente && sugerenciasCliente.length === 0 && (
-                  <div className="px-4 py-3 text-xs font-bold text-slate-500">No hay coincidencias. Se guardará como nuevo al enviar.</div>
-                )}
-
-                {!buscandoCliente && errorCliente && (
-                  <div className="px-4 py-3 text-xs font-bold text-rose-600">{errorCliente}</div>
-                )}
-
-                {!buscandoCliente && sugerenciasCliente.map((s, idx) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className={`w-full text-left px-4 py-3 border-b last:border-b-0 border-slate-100 ${
-                      idx === indiceSugerenciaActiva ? 'bg-slate-50' : 'hover:bg-slate-50'
-                    }`}
-                    onMouseEnter={() => setIndiceSugerenciaActiva(idx)}
-                    onMouseDown={() => {
-                      seleccionarSugerenciaCliente(s.nombre || '');
-                    }}
-                  >
-                    <p className="text-sm font-black text-slate-700 uppercase">{s.nombre}</p>
-                  </button>
-                ))}
-              </div>
+              <PanelSugerencias
+                variante="linea"
+                sugerencias={sugerenciasCliente}
+                cargando={buscandoCliente}
+                error={errorCliente}
+                activo={indiceSugerenciaActiva}
+                textoCargando="Buscando clientes guardados..."
+                textoVacio="No hay coincidencias. Se guardará como nuevo al enviar."
+                onActivar={(idx) => setIndiceSugerenciaActiva(idx)}
+                onElegir={(s) => seleccionarSugerenciaCliente(s.nombre || '')}
+              />
             )}
           </div>
 
@@ -185,56 +168,21 @@ export const NuevaRFQView = ({ viewModel }) => {
                     )}
 
                     {mostrarSugerenciasProducto[idx] && String(p.desc || '').trim().length >= 1 && (
-                      <div className="absolute z-50 mt-1 w-full max-h-64 overflow-y-auto surface-flotante rounded-lg py-1">
-                        {buscandoProducto[idx] && (
-                          <div className="px-4 py-2 flex items-center gap-2 text-xs font-medium text-slate-400 italic">
-                            <Loader2 size={14} className="animate-spin" />
-                            <span>Buscando en catálogo...</span>
-                          </div>
-                        )}
-
-                        {!buscandoProducto[idx] && (sugerenciasProducto[idx] || []).length === 0 && (
-                          <div className="px-4 py-2 text-xs font-medium text-slate-400 italic">Sin resultados. Se guardará como texto libre.</div>
-                        )}
-
-                        {!buscandoProducto[idx] && (sugerenciasProducto[idx] || []).map((s, sIdx) => (
-                          <button
-                            key={s.id}
-                            type="button"
-                            className={`w-full text-left px-4 py-2 transition-colors ${
-                              sIdx === indiceSugerenciaProducto[idx] ? 'bg-slate-100' : 'hover:bg-slate-50'
-                            }`}
-                            onMouseEnter={() => updateMarcaState(setIndiceSugerenciaProducto, idx, sIdx)}
-                            onMouseDown={() => {
-                              seleccionarSugerenciaProducto(idx, s);
-                            }}
-                          >
-                            <div className="flex flex-col">
-                              <div className="flex items-center gap-2">
-                                <span className="text-[15px] font-black text-slate-900 tracking-tight">{s.s}</span>
-                                {s.local && <span className="text-[10px] px-1.5 rounded border border-slate-200 text-slate-400 italic">local</span>}
-                              </div>
-                              <span className="text-[11px] font-semibold text-slate-500 uppercase truncate mt-0.5">{s.n}</span>
-                                <span className="text-[10px] font-medium text-slate-400 mt-0.5">{s.m} — {s.c}</span>
-                            </div>
-                          </button>
-                        ))}
-                        {!buscandoProducto[idx] && (sugerenciasProducto[idx] || []).length === 0 && (
-                          <div className="p-2 border-t border-slate-100 bg-slate-50 rounded-b-lg">
-                            <button
-                              type="button"
-                              className="w-full text-left px-3 py-2 text-xs font-bold text-slate-500 hover:text-primary-strong hover:bg-primary-soft rounded flex items-center gap-2 transition-colors"
-                              onMouseDown={() => {
-                                setModalNuevoProd({ isOpen: true, idx, sku: p.desc || '', producto: '', marca: productos[idx]?.marca || '', saving: false });
-                                updateMarcaState(setMostrarSugerenciasProducto, idx, false);
-                              }}
-                            >
-                              <PlusCircle size={14} />
-                              Agregar "{p.desc}" al catálogo
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                      <PanelSugerencias
+                        variante="producto"
+                        sugerencias={sugerenciasProducto[idx] || []}
+                        cargando={Boolean(buscandoProducto[idx])}
+                        activo={indiceSugerenciaProducto[idx]}
+                        textoCargando="Buscando en catálogo..."
+                        textoVacio="Sin resultados. Se guardará como texto libre."
+                        textoAgregar={`Agregar "${p.desc}" al catálogo`}
+                        onActivar={(sIdx) => updateMarcaState(setIndiceSugerenciaProducto, idx, sIdx)}
+                        onElegir={(s) => seleccionarSugerenciaProducto(idx, s)}
+                        onAgregar={() => {
+                          setModalNuevoProd({ isOpen: true, idx, sku: p.desc || '', producto: '', marca: productos[idx]?.marca || '', saving: false });
+                          updateMarcaState(setMostrarSugerenciasProducto, idx, false);
+                        }}
+                      />
                     )}
                   </div>
                 </div>
@@ -272,35 +220,17 @@ export const NuevaRFQView = ({ viewModel }) => {
                       />
 
                       {mostrarSugerenciasMarca[idx] && String(p.marca || '').trim().length >= 2 && (
-                        <div className="surface-flotante absolute z-50 mt-2 w-full max-h-64 overflow-y-auto rounded-xl">
-                          {buscandoMarca[idx] && (
-                            <div className="px-4 py-3 text-xs font-bold text-slate-500">Buscando marcas guardadas...</div>
-                          )}
-
-                          {!buscandoMarca[idx] && !errorMarca[idx] && (sugerenciasMarca[idx] || []).length === 0 && (
-                            <div className="px-4 py-3 text-xs font-bold text-slate-500">No hay coincidencias. Se guardará como nueva al enviar.</div>
-                          )}
-
-                          {!buscandoMarca[idx] && errorMarca[idx] && (
-                            <div className="px-4 py-3 text-xs font-bold text-rose-600">{errorMarca[idx]}</div>
-                          )}
-
-                          {!buscandoMarca[idx] && (sugerenciasMarca[idx] || []).map((s, sIdx) => (
-                            <button
-                              key={s.id}
-                              type="button"
-                              className={`w-full text-left px-4 py-3 border-b last:border-b-0 border-slate-100 ${
-                                sIdx === indiceSugerenciaMarca[idx] ? 'bg-slate-50' : 'hover:bg-slate-50'
-                              }`}
-                              onMouseEnter={() => updateMarcaState(setIndiceSugerenciaMarca, idx, sIdx)}
-                              onMouseDown={() => {
-                                seleccionarSugerenciaMarca(idx, s.nombre || '');
-                              }}
-                            >
-                              <p className="text-sm font-black text-slate-700 uppercase">{s.nombre}</p>
-                            </button>
-                          ))}
-                        </div>
+                        <PanelSugerencias
+                          variante="linea"
+                          sugerencias={sugerenciasMarca[idx] || []}
+                          cargando={Boolean(buscandoMarca[idx])}
+                          error={errorMarca[idx]}
+                          activo={indiceSugerenciaMarca[idx]}
+                          textoCargando="Buscando marcas guardadas..."
+                          textoVacio="No hay coincidencias. Se guardará como nueva al enviar."
+                          onActivar={(sIdx) => updateMarcaState(setIndiceSugerenciaMarca, idx, sIdx)}
+                          onElegir={(s) => seleccionarSugerenciaMarca(idx, s.nombre || '')}
+                        />
                       )}
                     </div>
                   </div>
@@ -378,56 +308,21 @@ export const NuevaRFQView = ({ viewModel }) => {
                         )}
 
                         {mostrarSugerenciasProducto[idx] && String(p.desc || '').trim().length >= 1 && (
-                          <div className="absolute z-50 mt-1 w-full max-h-64 overflow-y-auto surface-flotante rounded-lg py-1">
-                            {buscandoProducto[idx] && (
-                              <div className="px-4 py-2 flex items-center gap-2 text-xs font-medium text-slate-400 italic">
-                                <Loader2 size={14} className="animate-spin" />
-                                <span>Buscando en catálogo...</span>
-                              </div>
-                            )}
-
-                            {!buscandoProducto[idx] && (sugerenciasProducto[idx] || []).length === 0 && (
-                              <div className="px-4 py-2 text-xs font-medium text-slate-400 italic">Sin resultados. Se guardará como texto libre.</div>
-                            )}
-
-                            {!buscandoProducto[idx] && (sugerenciasProducto[idx] || []).map((s, sIdx) => (
-                              <button
-                                key={s.id}
-                                type="button"
-                                className={`w-full text-left px-4 py-2 transition-colors ${
-                                  sIdx === indiceSugerenciaProducto[idx] ? 'bg-slate-100' : 'hover:bg-slate-50'
-                                }`}
-                                onMouseEnter={() => updateMarcaState(setIndiceSugerenciaProducto, idx, sIdx)}
-                                onMouseDown={() => {
-                                  seleccionarSugerenciaProducto(idx, s);
-                                }}
-                              >
-                                <div className="flex flex-col">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-[15px] font-black text-slate-900 tracking-tight">{s.s}</span>
-                                    {s.local && <span className="text-[10px] px-1.5 rounded border border-slate-200 text-slate-400 italic">local</span>}
-                                  </div>
-                                  <span className="text-[11px] font-semibold text-slate-500 uppercase truncate mt-0.5">{s.n}</span>
-                                <span className="text-[10px] font-medium text-slate-400 mt-0.5">{s.m} — {s.c}</span>
-                                </div>
-                              </button>
-                            ))}
-                            {!buscandoProducto[idx] && (sugerenciasProducto[idx] || []).length === 0 && (
-                              <div className="p-2 border-t border-slate-100 bg-slate-50 rounded-b-lg">
-                                <button
-                                  type="button"
-                                  className="w-full text-left px-3 py-2 text-xs font-bold text-slate-500 hover:text-primary-strong hover:bg-primary-soft rounded flex items-center gap-2 transition-colors"
-                                  onMouseDown={() => {
-                                    setModalNuevoProd({ isOpen: true, idx, sku: p.desc || '', producto: '', marca: productos[idx]?.marca || '', saving: false });
-                                    updateMarcaState(setMostrarSugerenciasProducto, idx, false);
-                                  }}
-                                >
-                                  <PlusCircle size={14} />
-                                  Agregar "{p.desc}" al catálogo
-                                </button>
-                              </div>
-                            )}
-                          </div>
+                          <PanelSugerencias
+                            variante="producto"
+                            sugerencias={sugerenciasProducto[idx] || []}
+                            cargando={Boolean(buscandoProducto[idx])}
+                            activo={indiceSugerenciaProducto[idx]}
+                            textoCargando="Buscando en catálogo..."
+                            textoVacio="Sin resultados. Se guardará como texto libre."
+                            textoAgregar={`Agregar "${p.desc}" al catálogo`}
+                            onActivar={(sIdx) => updateMarcaState(setIndiceSugerenciaProducto, idx, sIdx)}
+                            onElegir={(s) => seleccionarSugerenciaProducto(idx, s)}
+                            onAgregar={() => {
+                              setModalNuevoProd({ isOpen: true, idx, sku: p.desc || '', producto: '', marca: productos[idx]?.marca || '', saving: false });
+                              updateMarcaState(setMostrarSugerenciasProducto, idx, false);
+                            }}
+                          />
                         )}
                       </div>
                     </td>
@@ -460,35 +355,17 @@ export const NuevaRFQView = ({ viewModel }) => {
                         />
 
                         {mostrarSugerenciasMarca[idx] && String(p.marca || '').trim().length >= 2 && (
-                          <div className="surface-flotante absolute z-50 mt-2 w-full max-h-64 overflow-y-auto rounded-xl">
-                            {buscandoMarca[idx] && (
-                              <div className="px-4 py-3 text-xs font-bold text-slate-500">Buscando marcas guardadas...</div>
-                            )}
-
-                            {!buscandoMarca[idx] && !errorMarca[idx] && (sugerenciasMarca[idx] || []).length === 0 && (
-                              <div className="px-4 py-3 text-xs font-bold text-slate-500">No hay coincidencias. Se guardará como nueva al enviar.</div>
-                            )}
-
-                            {!buscandoMarca[idx] && errorMarca[idx] && (
-                              <div className="px-4 py-3 text-xs font-bold text-rose-600">{errorMarca[idx]}</div>
-                            )}
-
-                            {!buscandoMarca[idx] && (sugerenciasMarca[idx] || []).map((s, sIdx) => (
-                              <button
-                                key={s.id}
-                                type="button"
-                                className={`w-full text-left px-4 py-3 border-b last:border-b-0 border-slate-100 ${
-                                  sIdx === indiceSugerenciaMarca[idx] ? 'bg-slate-50' : 'hover:bg-slate-50'
-                                }`}
-                                onMouseEnter={() => updateMarcaState(setIndiceSugerenciaMarca, idx, sIdx)}
-                                onMouseDown={() => {
-                                  seleccionarSugerenciaMarca(idx, s.nombre || '');
-                                }}
-                              >
-                                <p className="text-sm font-black text-slate-700 uppercase">{s.nombre}</p>
-                              </button>
-                            ))}
-                          </div>
+                          <PanelSugerencias
+                            variante="linea"
+                            sugerencias={sugerenciasMarca[idx] || []}
+                            cargando={Boolean(buscandoMarca[idx])}
+                            error={errorMarca[idx]}
+                            activo={indiceSugerenciaMarca[idx]}
+                            textoCargando="Buscando marcas guardadas..."
+                            textoVacio="No hay coincidencias. Se guardará como nueva al enviar."
+                            onActivar={(sIdx) => updateMarcaState(setIndiceSugerenciaMarca, idx, sIdx)}
+                            onElegir={(s) => seleccionarSugerenciaMarca(idx, s.nombre || '')}
+                          />
                         )}
                       </div>
                     </td>
