@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { X, Loader2, PlusCircle } from 'lucide-react';
+import { X, Loader2 } from 'lucide-react';
+import { PanelSugerencias } from '../filtros/PanelSugerencias';
 
 export const NuevoPedidoMobileCard = ({
   idx, p, productosLen, removeFila, updateProducto,
@@ -74,54 +75,21 @@ export const NuevoPedidoMobileCard = ({
           )}
 
           {mostrarSugerenciasProducto && String(p.desc || '').trim().length >= 1 && (
-            <div className="absolute z-50 mt-1 w-full max-h-64 overflow-y-auto surface-flotante rounded-lg py-1">
-              {buscandoProducto && (
-                <div className="px-4 py-2 flex items-center gap-2 text-xs font-medium text-slate-400 italic">
-                  <Loader2 size={14} className="animate-spin" />
-                  <span>Buscando en catálogo...</span>
-                </div>
-              )}
-
-              {!buscandoProducto && (sugerenciasProducto || []).length === 0 && (
-                <div className="px-4 py-2 text-xs font-medium text-slate-400 italic">Sin resultados. Se guardará como texto libre.</div>
-              )}
-
-              {!buscandoProducto && (sugerenciasProducto || []).map((s, sIdx) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  className={`w-full text-left px-4 py-2 transition-colors ${
-                    sIdx === indiceSugerenciaProducto ? 'bg-slate-100' : 'hover:bg-slate-50'
-                  }`}
-                  onMouseEnter={() => updateMarcaState(setIndiceSugerenciaProducto, idx, sIdx)}
-                  onMouseDown={() => seleccionarSugerenciaProducto(idx, s)}
-                >
-                  <div className="flex flex-col">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[15px] font-black text-slate-900 tracking-tight">{s.s}</span>
-                      {s.local && <span className="text-[10px] px-1.5 rounded border border-slate-200 text-slate-400 italic">local</span>}
-                    </div>
-                    <span className="text-[11px] font-semibold text-slate-500 uppercase truncate mt-0.5">{s.n}</span>
-                    <span className="text-[10px] font-medium text-slate-400 mt-0.5">{s.m} — {s.c}</span>
-                  </div>
-                </button>
-              ))}
-              {!buscandoProducto && (sugerenciasProducto || []).length === 0 && (
-                <div className="p-2 border-t border-slate-100 bg-slate-50 rounded-b-lg">
-                  <button
-                    type="button"
-                    className="w-full text-left px-3 py-2 text-xs font-bold text-slate-500 hover:text-primary-strong hover:bg-primary-soft rounded flex items-center gap-2 transition-colors"
-                    onMouseDown={() => {
-                      setModalNuevoProd({ isOpen: true, idx, sku: p.desc || '', producto: '', marca: p.marca || '', saving: false });
-                      updateMarcaState(setMostrarSugerenciasProducto, idx, false);
-                    }}
-                  >
-                    <PlusCircle size={14} />
-                    Agregar "{p.desc}" al catálogo
-                  </button>
-                </div>
-              )}
-            </div>
+            <PanelSugerencias
+              variante="producto"
+              sugerencias={sugerenciasProducto || []}
+              cargando={Boolean(buscandoProducto)}
+              activo={indiceSugerenciaProducto}
+              textoCargando="Buscando en catálogo..."
+              textoVacio="Sin resultados. Se guardará como texto libre."
+              textoAgregar={`Agregar "${p.desc}" al catálogo`}
+              onActivar={(sIdx) => updateMarcaState(setIndiceSugerenciaProducto, idx, sIdx)}
+              onElegir={(s) => seleccionarSugerenciaProducto(idx, s)}
+              onAgregar={() => {
+                setModalNuevoProd({ isOpen: true, idx, sku: p.desc || '', producto: '', marca: p.marca || '', saving: false });
+                updateMarcaState(setMostrarSugerenciasProducto, idx, false);
+              }}
+            />
           )}
         </div>
       </div>
@@ -159,33 +127,17 @@ export const NuevoPedidoMobileCard = ({
             />
 
             {mostrarSugerenciasMarca && String(p.marca || '').trim().length >= 2 && (
-              <div className="surface-flotante absolute z-50 mt-2 w-full max-h-64 overflow-y-auto rounded-xl">
-                {buscandoMarca && (
-                  <div className="px-4 py-3 text-xs font-bold text-slate-500">Buscando marcas guardadas...</div>
-                )}
-
-                {!buscandoMarca && !errorMarca && (sugerenciasMarca || []).length === 0 && (
-                  <div className="px-4 py-3 text-xs font-bold text-slate-500">No hay coincidencias. Se guardará como nueva al enviar.</div>
-                )}
-
-                {!buscandoMarca && errorMarca && (
-                  <div className="px-4 py-3 text-xs font-bold text-rose-600">{errorMarca}</div>
-                )}
-
-                {!buscandoMarca && (sugerenciasMarca || []).map((s, sIdx) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className={`w-full text-left px-4 py-3 border-b last:border-b-0 border-slate-100 ${
-                      sIdx === indiceSugerenciaMarca ? 'bg-slate-50' : 'hover:bg-slate-50'
-                    }`}
-                    onMouseEnter={() => updateMarcaState(setIndiceSugerenciaMarca, idx, sIdx)}
-                    onMouseDown={() => seleccionarSugerenciaMarca(idx, s.nombre || '')}
-                  >
-                    <p className="text-sm font-black text-slate-700 uppercase">{s.nombre}</p>
-                  </button>
-                ))}
-              </div>
+              <PanelSugerencias
+                variante="marca"
+                sugerencias={sugerenciasMarca || []}
+                cargando={Boolean(buscandoMarca)}
+                error={errorMarca}
+                activo={indiceSugerenciaMarca}
+                textoCargando="Buscando marcas guardadas..."
+                textoVacio="No hay coincidencias. Se guardará como nueva al enviar."
+                onActivar={(sIdx) => updateMarcaState(setIndiceSugerenciaMarca, idx, sIdx)}
+                onElegir={(s) => seleccionarSugerenciaMarca(idx, s.nombre || '')}
+              />
             )}
           </div>
         </div>

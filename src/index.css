@@ -299,6 +299,9 @@
   .scroll-filtros::-webkit-scrollbar-track { background: transparent; }
   .scroll-filtros::-webkit-scrollbar-thumb { border-radius: 9999px; background: color-mix(in srgb, var(--color-primary) 38%, transparent); }
   .scroll-filtros::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--color-primary) 55%, transparent); }
+  /* scrollbar-color y scrollbar-width se heredan: dentro de un contenedor .tf-scroll (paneles que no van en portal, como las sugerencias de
+     autocompletar) Chrome ignoraría las reglas ::-webkit-scrollbar de arriba y dejaría la barra clásica. 'auto' las devuelve a la lista. */
+  .scroll-filtros { scrollbar-width: auto; scrollbar-color: auto; }
   @supports (-moz-appearance: none) {
     .scroll-filtros {
       scrollbar-width: thin;
