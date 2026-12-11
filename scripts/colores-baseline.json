@@ -5,7 +5,7 @@
     "src/utils/etiquetas.js"
   ],
   "totales": {
-    "clases": 961,
+    "clases": 955,
     "literales": 77
   },
   "archivos": {
@@ -46,7 +46,7 @@
       "literales": 0
     },
     "src/components/pedidos/NuevoPedidoMobileCard.jsx": {
-      "clases": 18,
+      "clases": 17,
       "literales": 0
     },
     "src/components/pedidos/RevisionPedidoMobileCard.jsx": {
@@ -218,11 +218,11 @@
       "literales": 0
     },
     "src/views/vendedor/nueva-rfq/NuevaRFQView.jsx": {
-      "clases": 10,
+      "clases": 7,
       "literales": 0
     },
     "src/views/vendedor/nuevo-pedido/NuevoPedidoView.jsx": {
-      "clases": 25,
+      "clases": 23,
       "literales": 0
     },
     "src/views/vendedor/pedido-manual/detallePedidoManual.css": {
