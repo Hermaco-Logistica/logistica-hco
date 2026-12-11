@@ -1122,12 +1122,12 @@ export const DashboardPedidos = ({ role }) => {
                   <h3 className="font-black text-slate-800 text-sm uppercase leading-tight line-clamp-2">
                     {item.descripcion || item.desc}
                   </h3>
-                  <div className="flex items-center gap-1.5 mt-1 text-[10px]">
-                    <span className="font-bold text-primary-strong uppercase truncate">{item.cliente}</span>
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 text-[10px]">
+                    <span className="min-w-0 font-bold text-primary-strong uppercase break-words">{item.cliente}</span>
                     {item.marca && (
                       <>
                         <span className="text-slate-300">·</span>
-                        <span className="font-bold text-slate-500 uppercase truncate">{item.marca}</span>
+                        <span className="min-w-0 font-bold text-slate-500 uppercase break-words">{item.marca}</span>
                       </>
                     )}
                   </div>

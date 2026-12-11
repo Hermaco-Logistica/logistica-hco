@@ -1,0 +1,91 @@
+/*
+ * FUENTES (fase de tipografía)
+ *
+ * Inter se carga como activo propio (autoalojada): public/fonts/inter-latin-wght-normal.woff2 (Inter variable, subconjunto latino de
+ * Fontsource, 48.256 bytes, SHA-256 3100E775E8616CD2611BEECFA23A4263D7037586789B43F035236A2E6FBD4C62). Licencia SIL OFL 1.1 en
+ * public/fonts/LICENSE-Inter.txt. El mismo archivo se precarga en index.html: si se cambia la URL aquí, hay que cambiarla allí
+ * (una prueba, fuentes.test.js, lo comprueba).
+ *
+ * - Rango de pesos completo (100 a 900): la limpieza de font-bold y font-black es otra fase.
+ * - Sin unicode-range, a propósito: los caracteres que el subconjunto no trae (→ ✓ ≤ ▾ ★ ✕ ✗ ⚠ ↕) caen a la siguiente fuente de la pila.
+ * - font-display: swap: el texto se ve enseguida con la fuente de reserva y cambia a Inter al llegar.
+ *
+ * Fuentes de reserva: copias ajustadas de Segoe UI (Windows) y de Arial (macOS y otros) con size-adjust, ascent-override y
+ * descent-override para que el texto ocupe casi lo mismo que con Inter y la página salte menos al cambiar. Valores medidos en
+ * Chrome (informe INFORME_TIPOGRAFIA_INTER.md): Inter mide entre un 4 % y un 8 % más que Segoe UI; ascenso y descenso de Inter 0,969 y
+ * 0,241 por em, divididos entre el size-adjust. Segoe UI tiene un archivo por peso, así que se declara uno por peso; Arial solo tiene
+ * normal y negrita. No hay ajuste para Helvetica Neue (no se pudo medir). Se usan solo mientras Inter no ha cargado.
+ * La pila que las usa es --font-sans (tokens.css).
+ */
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Reserva ajustada de Segoe UI (Windows). */
+@font-face {
+  font-family: "Inter Reserva Segoe";
+  src: local("Segoe UI");
+  font-weight: 400;
+  font-style: normal;
+  size-adjust: 106%;
+  ascent-override: 91.4%;
+  descent-override: 22.7%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Reserva Segoe";
+  src: local("Segoe UI Semibold"), local("SegoeUI-Semibold");
+  font-weight: 500 600;
+  font-style: normal;
+  size-adjust: 106%;
+  ascent-override: 91.4%;
+  descent-override: 22.7%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Reserva Segoe";
+  src: local("Segoe UI Bold"), local("SegoeUI-Bold");
+  font-weight: 700 800;
+  font-style: normal;
+  size-adjust: 106%;
+  ascent-override: 91.4%;
+  descent-override: 22.7%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Reserva Segoe";
+  src: local("Segoe UI Black"), local("SegoeUI-Black");
+  font-weight: 900;
+  font-style: normal;
+  size-adjust: 106%;
+  ascent-override: 91.4%;
+  descent-override: 22.7%;
+  line-gap-override: 0%;
+}
+
+/* Reserva ajustada de Arial (macOS, Linux y otros). */
+@font-face {
+  font-family: "Inter Reserva Arial";
+  src: local("Arial"), local("ArialMT");
+  font-weight: 100 600;
+  font-style: normal;
+  size-adjust: 106.3%;
+  ascent-override: 91.2%;
+  descent-override: 22.7%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter Reserva Arial";
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  font-weight: 700 900;
+  font-style: normal;
+  size-adjust: 106.3%;
+  ascent-override: 91.2%;
+  descent-override: 22.7%;
+  line-gap-override: 0%;
+}

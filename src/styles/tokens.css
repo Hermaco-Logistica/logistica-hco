@@ -52,6 +52,11 @@
   --color-sidebar: var(--color-secondary);
   --color-sidebar-foreground: #ffffff;
 
+  /* Fuente de la aplicación (fase de tipografía). Inter se carga en styles/fuentes.css; las dos "Inter Reserva" son copias ajustadas de Segoe UI y Arial
+     que se ven solo mientras Inter no ha cargado (o si no carga); detrás quedan las fuentes del sistema de antes. Sobrescribe la pila de Tailwind, así que `font-sans` y el
+     body usan la misma. --tf-font-sans (index.css) conserva su pila anterior y ya no la lee ningún estilo. */
+  --font-sans: "Inter", "Inter Reserva Segoe", "Inter Reserva Arial", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+
   /* Neutros (familia canónica --tf-*, slate) */
   --color-background: #f8fafc;
   --color-surface: #ffffff;

@@ -305,7 +305,7 @@ export const Sidebar = ({
               <Link 
                 to="/" 
                 onClick={onCloseMobile}
-                className="text-white font-black text-xl italic tracking-tighter uppercase leading-none truncate select-none hover:opacity-85 active:scale-95 transition-all cursor-pointer"
+                className="text-white font-black text-xl italic tracking-tighter uppercase leading-none truncate pr-1 select-none hover:opacity-85 active:scale-95 transition-all cursor-pointer"
                 title="Ir al inicio"
               >
                 Logistica<span className={`${currentTheme.accentText} underline decoration-2 underline-offset-4`}>HCO</span>

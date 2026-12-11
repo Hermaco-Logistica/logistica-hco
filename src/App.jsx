@@ -382,7 +382,7 @@ function App() {
             <div className="flex items-center gap-2 min-w-0">
               <Link 
                 to="/" 
-                className="font-black text-xl italic tracking-tighter uppercase leading-none truncate hover:opacity-80 active:scale-95 transition-all cursor-pointer"
+                className="font-black text-xl italic tracking-tighter uppercase leading-none truncate pr-1 hover:opacity-80 active:scale-95 transition-all cursor-pointer"
                 title="Ir al inicio"
               >
                 Logistica<span className="text-emerald-400 underline decoration-2 underline-offset-4">HCO</span>

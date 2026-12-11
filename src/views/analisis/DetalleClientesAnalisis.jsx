@@ -282,7 +282,7 @@ export const DetalleClientesAnalisis = ({ role, solicitudes = [], ordenesCompra 
                         <Building size={20} />
                       </div>
                       <div>
-                        <h3 className="font-bold text-slate-900 text-sm line-clamp-1 group-hover:text-primary-strong transition-colors">{c.cliente}</h3>
+                        <h3 className="font-bold text-slate-900 text-sm line-clamp-2 group-hover:text-primary-strong transition-colors">{c.cliente}</h3>
                       </div>
                     </div>
                     <Etiqueta tono="neutral" mono className="shrink-0">#{numGlobal}</Etiqueta>

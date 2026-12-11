@@ -1,7 +1,7 @@
 /* ── Estilos específicos para la vista de Prórrogas ───────────────────────── */
 
 .prorrogas-page {
-  font-family: var(--tf-font-sans);
+  font-family: var(--font-sans);
   color: var(--detalle-text);
   font-variant-numeric: tabular-nums;
 }

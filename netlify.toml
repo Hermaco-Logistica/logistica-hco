@@ -5,3 +5,9 @@
 
 [build.environment]
   SECRETS_SCAN_OMIT_KEYS = "DHL_TRACKING_API_URL,DSV_OAUTH_URL,DSV_TRACKING_URL"
+
+# Fuentes autoalojadas (Inter): el archivo no cambia de nombre sin cambiar de contenido, así que se puede cachear un año.
+[[headers]]
+  for = "/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
