@@ -10,10 +10,10 @@ import { Etiqueta } from '../Etiqueta';
  *
  * Posicionamiento: `absolute z-50` bajo el campo; el padre debe ser `relative`. Sin portal ni flip (ver docs/filtros.md).
  *
- * `variante`: 'producto' (fila de 2 o 3 líneas: SKU, nombre, "marca — categoría", insignia "local") o 'marca' (una línea).
+ * `variante`: 'producto' (fila de 2 o 3 líneas: SKU, nombre, "marca — categoría", insignia "local") o 'linea' (una sola línea de texto: marca y cliente).
  * Estados (mismo estilo): `cargando`, vacío (`textoVacio`), `error` (texto) y, solo si llega `onAgregar`, la acción "Agregar al catálogo"
  * debajo del vacío. Las opciones son <button> y eligen con onMouseDown (el campo aún tiene el foco: así su onBlur no las cierra antes).
- *   sugerencias: producto { id, s (SKU), n (nombre), m (marca), c (categoría), local } · marca { id, nombre }
+ *   sugerencias: producto { id, s (SKU), n (nombre), m (marca), c (categoría), local } · línea (marca, cliente) { id, nombre }
  */
 const FILA = 'block w-full text-left';
 const ESTADO = 'flex items-center gap-2 px-3 py-2 text-xs';
@@ -49,7 +49,7 @@ export const PanelSugerencias = ({
 
       {!cargando && lista.map((s, i) => {
         const resaltada = i === activo ? 'bg-slate-100' : '';
-        if (variante === 'marca') {
+        if (variante === 'linea') {
           return (
             <button
               key={s.id}

@@ -128,7 +128,7 @@ export const NuevoPedidoMobileCard = ({
 
             {mostrarSugerenciasMarca && String(p.marca || '').trim().length >= 2 && (
               <PanelSugerencias
-                variante="marca"
+                variante="linea"
                 sugerencias={sugerenciasMarca || []}
                 cargando={Boolean(buscandoMarca)}
                 error={errorMarca}

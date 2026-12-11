@@ -51,35 +51,17 @@ export const NuevaRFQView = ({ viewModel }) => {
             />
 
             {mostrarSugerencias && cliente.trim().length >= 2 && (
-              <div className="surface-flotante absolute z-20 mt-2 w-full max-h-56 overflow-y-auto rounded-xl">
-                {buscandoCliente && (
-                  <div className="px-4 py-3 text-xs font-bold text-slate-500">Buscando clientes guardados...</div>
-                )}
-
-                {!buscandoCliente && !errorCliente && sugerenciasCliente.length === 0 && (
-                  <div className="px-4 py-3 text-xs font-bold text-slate-500">No hay coincidencias. Se guardará como nuevo al enviar.</div>
-                )}
-
-                {!buscandoCliente && errorCliente && (
-                  <div className="px-4 py-3 text-xs font-bold text-rose-600">{errorCliente}</div>
-                )}
-
-                {!buscandoCliente && sugerenciasCliente.map((s, idx) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className={`w-full text-left px-4 py-3 border-b last:border-b-0 border-slate-100 ${
-                      idx === indiceSugerenciaActiva ? 'bg-slate-50' : 'hover:bg-slate-50'
-                    }`}
-                    onMouseEnter={() => setIndiceSugerenciaActiva(idx)}
-                    onMouseDown={() => {
-                      seleccionarSugerenciaCliente(s.nombre || '');
-                    }}
-                  >
-                    <p className="text-sm font-black text-slate-700 uppercase">{s.nombre}</p>
-                  </button>
-                ))}
-              </div>
+              <PanelSugerencias
+                variante="linea"
+                sugerencias={sugerenciasCliente}
+                cargando={buscandoCliente}
+                error={errorCliente}
+                activo={indiceSugerenciaActiva}
+                textoCargando="Buscando clientes guardados..."
+                textoVacio="No hay coincidencias. Se guardará como nuevo al enviar."
+                onActivar={(idx) => setIndiceSugerenciaActiva(idx)}
+                onElegir={(s) => seleccionarSugerenciaCliente(s.nombre || '')}
+              />
             )}
           </div>
 
@@ -239,7 +221,7 @@ export const NuevaRFQView = ({ viewModel }) => {
 
                       {mostrarSugerenciasMarca[idx] && String(p.marca || '').trim().length >= 2 && (
                         <PanelSugerencias
-                          variante="marca"
+                          variante="linea"
                           sugerencias={sugerenciasMarca[idx] || []}
                           cargando={Boolean(buscandoMarca[idx])}
                           error={errorMarca[idx]}
@@ -374,7 +356,7 @@ export const NuevaRFQView = ({ viewModel }) => {
 
                         {mostrarSugerenciasMarca[idx] && String(p.marca || '').trim().length >= 2 && (
                           <PanelSugerencias
-                            variante="marca"
+                            variante="linea"
                             sugerencias={sugerenciasMarca[idx] || []}
                             cargando={Boolean(buscandoMarca[idx])}
                             error={errorMarca[idx]}
