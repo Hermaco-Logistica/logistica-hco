@@ -23,6 +23,9 @@ import { Etiqueta } from '../../components/Etiqueta';
 import { Modal, ModalBoton, ModalCallout, ModalCampo, ModalCuerpo, ModalEncabezado, ModalPie, ModalSeccion } from '../../components/Modal';
 import { CAMPO, CAMPO_ALTURA, tonoModal } from '../../utils/modales';
 
+// Valor interno de la opción "Sin asignar" del filtro por vendedor (el carácter de control impide que coincida con un nombre real).
+const VENDEDOR_SIN_ASIGNAR = '\u001fsin-asignar';
+
 function parseCorrelativo(numeroOC, anio) {
   const match = String(numeroOC).match(new RegExp(`^0*(\\d+)-${anio}$`));
   return match ? parseInt(match[1], 10) : null;
@@ -121,6 +124,7 @@ export const DashboardPedidos = ({ role }) => {
   // Estados para filtros (persistidos en localStorage)
   const [searchItemRef, setSearchItemRef] = usePersistedState('dp_searchItemRef', '');
   const [filterProveedor, setFilterProveedor] = usePersistedState('dp_filterProveedor', '');
+  const [filterVendedor, setFilterVendedor] = usePersistedState('dp_filterVendedor', '');
   const [filterEstadoLogistico, setFilterEstadoLogistico] = usePersistedState('dp_filterEstadoLogistico', '');
   const [searchOCRef, setSearchOCRef] = usePersistedState('dp_searchOCRef', '');
   const [sortCompra, setSortCompra] = usePersistedState('dp_sortCompra', '');
@@ -729,6 +733,13 @@ export const DashboardPedidos = ({ role }) => {
     return ocInfo.prov;
   }).filter(p => p && p !== 'Pendiente')));
 
+  // Vendedores presentes en los ítems ya cargados (sin consultas nuevas). "Sin asignar" solo aparece si hay ítems sin nombre.
+  const nombresVendedores = itemsPedidos.map(item => (item.vendedorNombre || '').trim());
+  const vendedoresDisponibles = Array.from(new Set(nombresVendedores.filter(Boolean))).sort((a, b) => a.localeCompare(b, 'es'));
+  const opcionesVendedor = nombresVendedores.some(nombre => !nombre) ? [...vendedoresDisponibles, VENDEDOR_SIN_ASIGNAR] : vendedoresDisponibles;
+  // Valor efectivo: el vendedor no usa este filtro y un valor guardado que ya no está entre las opciones se ignora.
+  const filterVendedorEfectivo = role !== 'vendedor' && opcionesVendedor.includes(filterVendedor) ? filterVendedor : '';
+
   const estadosLogicosDisponibles = ['Por Procesar', 'OC Generada', 'En Tránsito', 'En Aduana', 'Recibido (Almacén)', 'Entregado Cliente'];
 
   // Calendario popover helpers
@@ -789,6 +800,12 @@ export const DashboardPedidos = ({ role }) => {
     // Filtrar por proveedor
     if (filterProveedor && ocInfo.prov !== filterProveedor) return false;
 
+    // Filtrar por vendedor
+    if (filterVendedorEfectivo) {
+      const nombreVendedor = (item.vendedorNombre || '').trim();
+      if (filterVendedorEfectivo === VENDEDOR_SIN_ASIGNAR ? nombreVendedor : nombreVendedor !== filterVendedorEfectivo) return false;
+    }
+
     // Filtrar por estado logístico
     if (filterEstadoLogistico && ocInfo.label !== filterEstadoLogistico) return false;
 
@@ -832,6 +849,7 @@ export const DashboardPedidos = ({ role }) => {
   const filtrosActivosCount = [
     searchOCRef,
     filterProveedor,
+    filterVendedorEfectivo,
     filterEstadoLogistico,
     (fechaConfirmadoInicio || fechaConfirmadoFin)
   ].filter(Boolean).length;
@@ -910,6 +928,7 @@ export const DashboardPedidos = ({ role }) => {
               onClick={() => {
                 setSearchItemRef('');
                 setFilterProveedor('');
+                setFilterVendedor('');
                 setFilterEstadoLogistico('');
                 setSearchOCRef('');
                 setFechaConfirmadoInicio(null);
@@ -948,6 +967,21 @@ export const DashboardPedidos = ({ role }) => {
                   <option value="">TODOS LOS PROVEEDORES</option>
                   {proveedoresDisponibles.map(prov => (
                     <option key={prov} value={prov}>{prov.toUpperCase()}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {role !== 'vendedor' && (
+              <div>
+                <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1">Filtrar por Vendedor</label>
+                <select 
+                  value={filterVendedorEfectivo} 
+                  onChange={(e) => { setFilterVendedor(e.target.value); setCurrentPage(1); }}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  <option value="">TODOS LOS VENDEDORES</option>
+                  {opcionesVendedor.map(vend => (
+                    <option key={vend} value={vend}>{vend === VENDEDOR_SIN_ASIGNAR ? 'SIN ASIGNAR' : vend.toUpperCase()}</option>
                   ))}
                 </select>
               </div>
@@ -1014,7 +1048,7 @@ export const DashboardPedidos = ({ role }) => {
       </div>
 
       {/* PANEL DE FILTROS DESKTOP (visible en >= md) */}
-      <div className={`hidden md:grid grid-cols-1 sm:grid-cols-2 ${(role === 'comprador' || role === 'administrador') ? 'md:grid-cols-6' : 'md:grid-cols-5'} gap-4 mb-8 bg-white p-6 rounded-3xl border border-slate-100 shadow-sm`}>
+      <div className={`hidden md:grid grid-cols-1 sm:grid-cols-2 ${(role === 'comprador' || role === 'administrador') ? 'md:grid-cols-3 xl:grid-cols-4' : role === 'vendedor' ? 'md:grid-cols-5' : 'md:grid-cols-3'} gap-4 mb-8 bg-white p-6 rounded-3xl border border-slate-100 shadow-sm`}>
         <div>
           <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1">Buscar (Ítem / Ref / Cliente)</label>
           <input 
@@ -1036,6 +1070,21 @@ export const DashboardPedidos = ({ role }) => {
               <option value="">TODOS LOS PROVEEDORES</option>
               {proveedoresDisponibles.map(prov => (
                 <option key={prov} value={prov}>{prov.toUpperCase()}</option>
+              ))}
+            </select>
+          </div>
+        )}
+        {role !== 'vendedor' && (
+          <div>
+            <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1">Filtrar por Vendedor</label>
+            <select 
+              value={filterVendedorEfectivo} 
+              onChange={(e) => { setFilterVendedor(e.target.value); setCurrentPage(1); }}
+              className="w-full bg-slate-50 border-2 border-slate-100 rounded-xl p-3 text-xs font-bold outline-none focus:border-slate-300 transition-all text-slate-700 cursor-pointer"
+            >
+              <option value="">TODOS LOS VENDEDORES</option>
+              {opcionesVendedor.map(vend => (
+                <option key={vend} value={vend}>{vend === VENDEDOR_SIN_ASIGNAR ? 'SIN ASIGNAR' : vend.toUpperCase()}</option>
               ))}
             </select>
           </div>
@@ -1122,6 +1171,7 @@ export const DashboardPedidos = ({ role }) => {
             onClick={() => {
               setSearchItemRef('');
               setFilterProveedor('');
+              setFilterVendedor('');
               setFilterEstadoLogistico('');
               setSearchOCRef('');
               setFechaConfirmadoInicio(null);
